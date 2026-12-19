@@ -314,28 +314,6 @@ function copyShowdownTeam() {
 }
 init();
 
-// --- ROLETA THEN WE FIGHT (SORTEIO SEPARADO + FILTROS AVANCADOS) ---
-function ensureDexLoaded() {
-  const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
-  const sourceAbil = window.BattleAbilities || {};
-
-  if (!Object.keys(sourceDex).length) {
-    alert('Aguarde 2 segundos para carregar a Pokédex e clique novamente!');
-    return null;
-  }
-
-  if (!pokedexData || Object.keys(pokedexData).length === 0) {
-    pokedexData = sourceDex;
-    if (typeof fillDatalist === 'function') {
-      fillDatalist('speciesList', Object.values(sourceDex).filter(p => p.num > 0).map(p => p.name));
-      if (Object.keys(sourceAbil).length) {
-        fillDatalist('abilitiesList', Object.values(sourceAbil).map(a => a.name));
-      }
-    }
-  }
-  return { sourceDex, sourceAbil };
-}
-
 function rollDraftPokemon() {
   const data = ensureDexLoaded();
   if (!data) return;
@@ -350,42 +328,42 @@ function rollDraftPokemon() {
   const maxBst = isNaN(maxBstRaw) ? 1200 : maxBstRaw;
   const statKey = document.getElementById('fltStatKey')?.value || '';
   const minStatVal = parseInt(document.getElementById('fltStatVal')?.value, 10) || 0;
+  const shinyOdds = parseInt(document.getElementById('fltShinyOdds')?.value, 10) || 0;
 
   const legendTags = ['Restricted Legendary', 'Sub-Legendary', 'Mythical', 'Ultra Beast', 'Paradox'];
 
   const validPokes = Object.values(data.sourceDex).filter(p => {
     if (!p || !p.name || typeof p.num !== 'number' || p.num <= 0 || !p.baseStats) return false;
-    if (p.forme && ['Cosplay', 'Starter', 'Totem', 'Gmax', 'Primal'].some(tag => p.forme.includes(tag))) return false;
+    if (p.forme && ['Cosplay', 'Starter', 'Totem', 'Gmax'].some(tag => p.forme.includes(tag))) return false;
 
     const isMega = Boolean(
       (p.forme && (p.forme === 'Mega' || p.forme === 'Mega-X' || p.forme === 'Mega-Y' || p.forme.startsWith('Mega'))) ||
       (p.name && (p.name.includes('-Mega') || p.name.includes(' Mega')))
     );
 
+    const baseEntry = p.baseSpecies ? data.sourceDex[p.baseSpecies.toLowerCase().replace(/[^a-z0-9]/g, '')] : null;
+    const ownTags = Array.isArray(p.tags) ? p.tags : [];
+    const baseTags = (baseEntry && Array.isArray(baseEntry.tags)) ? baseEntry.tags : [];
+    const allTags = [...ownTags, ...baseTags];
+
     const isLegend = Boolean(
-      Array.isArray(p.tags) && p.tags.some(t => legendTags.includes(t))
+      allTags.some(t => legendTags.includes(t)) ||
+      (p.forme && p.forme === 'Primal')
     );
 
-    // Qualquer Pokemon que nao seja Mega nem Lendario/Mitico/UB/Paradox e tratado como Normal
     const isNormal = !isMega && !isLegend;
 
-    // Filtro de categoria
     if (isMega && !allowMega) return false;
     if (isLegend && !allowLegend) return false;
     if (isNormal && !allowNormal) return false;
 
-    // Apenas evolucoes finais (Megas ja sao finais)
     if (finalOnly && !isMega && Array.isArray(p.evos) && p.evos.length > 0) return false;
-
-    // Filtro de tipagem
     if (reqType && (!Array.isArray(p.types) || !p.types.includes(reqType))) return false;
 
-    // Filtro de BST minimo e maximo
     const bst = (p.baseStats.hp || 0) + (p.baseStats.atk || 0) + (p.baseStats.def || 0) +
                 (p.baseStats.spa || 0) + (p.baseStats.spd || 0) + (p.baseStats.spe || 0);
     if (bst < minBst || bst > maxBst) return false;
 
-    // Filtro de status especifico minimo
     if (statKey && (p.baseStats[statKey] || 0) < minStatVal) return false;
 
     return true;
@@ -400,15 +378,25 @@ function rollDraftPokemon() {
   const pokeListEl = document.getElementById('draftPokeList');
 
   pokeListEl.innerHTML = pickedPokes.map(p => {
+    const isShiny = shinyOdds >= 1 && Math.floor(Math.random() * shinyOdds) === 0;
     const bst = (p.baseStats.hp || 0) + (p.baseStats.atk || 0) + (p.baseStats.def || 0) +
                 (p.baseStats.spa || 0) + (p.baseStats.spd || 0) + (p.baseStats.spe || 0);
     const statBadge = statKey ? ` • ${statKey.toUpperCase()}: ${p.baseStats[statKey]}` : '';
+
+    let spriteUrl = getSpriteUrl(p.name);
+    if (isShiny) {
+      spriteUrl = spriteUrl.replace('/ani/', '/ani-shiny/').replace('/dex/', '/dex-shiny/');
+    }
+
+    const borderStyle = isShiny ? 'border:1px solid #facc15; box-shadow:0 0 8px rgba(250,204,21,0.35);' : 'border:1px solid #475569;';
+    const shinyBadge = isShiny ? ' ✨ <span style="color:#facc15; font-size:0.75rem;">(SHINY!)</span>' : '';
+
     return `
-      <button type="button" onclick="applyDraftPokemon('${p.name.replace(/'/g, "\\'")}')"
-        style="display:flex; align-items:center; gap:10px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:6px 10px; cursor:pointer; text-align:left;">
-        <img src="${getSpriteUrl(p.name)}" style="width:40px; height:30px; object-fit:contain;" onerror="this.style.display='none'" />
+      <button type="button" onclick="applyDraftPokemon('${p.name.replace(/'/g, "\\'")}', ${isShiny})"
+        style="display:flex; align-items:center; gap:10px; background:#1e293b; color:#f8fafc; ${borderStyle} border-radius:6px; padding:6px 10px; cursor:pointer; text-align:left;">
+        <img src="${spriteUrl}" style="width:44px; height:34px; object-fit:contain;" onerror="this.src='${getSpriteUrl(p.name)}'" />
         <div>
-          <div style="font-weight:700; font-size:0.9rem;">${p.name}</div>
+          <div style="font-weight:700; font-size:0.9rem;">${p.name}${shinyBadge}</div>
           <div style="font-size:0.75rem; color:#94a3b8;">${p.types.join(' / ')} • BST: ${bst}${statBadge}</div>
         </div>
       </button>
@@ -456,11 +444,22 @@ function pickRandomUnique(arr, count) {
   return result;
 }
 
-function applyDraftPokemon(speciesName) {
+function applyDraftPokemon(speciesName, isShiny = false) {
   const input = document.getElementById('speciesInput');
   if (input) {
     input.value = speciesName;
     if (typeof onSpeciesChange === 'function') onSpeciesChange();
+  }
+
+  const shinyCheckbox = document.getElementById('shinyInput') || document.getElementById('isShiny');
+  if (shinyCheckbox) {
+    shinyCheckbox.checked = isShiny;
+    shinyCheckbox.dispatchEvent(new Event('change'));
+  }
+  if (typeof team !== 'undefined' && team[activeSlot]) {
+    team[activeSlot].shiny = isShiny;
+    if (typeof persist === 'function') persist();
+    if (typeof renderTeamBar === 'function') renderTeamBar();
   }
 }
 
@@ -473,4 +472,5 @@ function applyDraftAbility(abilityName) {
     if (typeof renderTeamBar === 'function') renderTeamBar();
   }
 }
+
 

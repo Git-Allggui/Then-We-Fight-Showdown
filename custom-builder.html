@@ -10,8 +10,8 @@
 <div class="container">
   <header>
 
-//ROLL INICIO
-      <div class="draft-box" style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:16px; margin-bottom:18px;">
+
+    <div class="draft-box" style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:16px; margin-bottom:18px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
       <strong style="color:#38bdf8; font-size:1.05rem;">🎲 Roleta Then We Fight (Draft Independente)</strong>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -24,7 +24,6 @@
       </div>
     </div>
 
-    <!-- Filtros de Pokémon -->
     <div style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:12px; margin-bottom:12px; display:flex; flex-direction:column; gap:10px;">
       <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:0.85rem; color:#cbd5e1;">
         <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
@@ -57,11 +56,10 @@
 
         <div>
           <label>BST: </label>
-          <input type="number" id="fltMinBst" placeholder="Mín" value="0" min="0" max="1200" step="10" style="width:65px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:4px 8px;" />
+          <input type="number" id="fltMinBst" value="0" min="0" max="1200" step="10" style="width:65px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:4px 8px;" />
           <span>a</span>
-          <input type="number" id="fltMaxBst" placeholder="Máx" value="1200" min="0" max="1200" step="10" style="width:70px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:4px 8px;" />
+          <input type="number" id="fltMaxBst" value="1200" min="0" max="1200" step="10" style="width:70px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:4px 8px;" />
         </div>
-
 
         <div>
           <label>Status Mínimo: </label>
@@ -71,6 +69,11 @@
             <option value="spa">SpA</option><option value="spd">SpD</option><option value="spe">Spe</option>
           </select>
           <input type="number" id="fltStatVal" value="0" min="0" max="255" style="width:65px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:4px 8px;" />
+        </div>
+
+        <div>
+          <label>✨ Chance Shiny: 1 / </label>
+          <input type="number" id="fltShinyOdds" value="100" min="1" max="100000" style="width:75px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:4px 8px;" />
         </div>
       </div>
     </div>
@@ -88,7 +91,8 @@
   </div>
 
 
-  //ROLL FIM
+
+  
   <div class="team-bar" id="teamBar"></div>
 
   <div class="editor-grid">
