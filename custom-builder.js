@@ -235,15 +235,16 @@ function renderTypeBadges(typesArray) {
     .join('');
 }
 
-function updateAbilityDescription(abilityName) {
+async function updateAbilityDescription(abilityName) {
   const box = document.getElementById('abilityDescBox');
   if (!box) return;
   if (!abilityName) {
     box.style.display = 'none';
     return;
   }
+  await loadAbilityDescriptions();
   const key = abilityName.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const textMap = window.BattleAbilitiesText || window.AbilitiesText || {};
+  const textMap = window.AbilitiesText || window.BattleAbilitiesText || {};
   const abText = textMap[key] || {};
   const abData = (window.BattleAbilities && window.BattleAbilities[key]) || {};
   const desc = abText.shortDesc || abText.desc || abData.shortDesc || abData.desc || '';
@@ -255,6 +256,7 @@ function updateAbilityDescription(abilityName) {
     box.style.display = 'none';
   }
 }
+
 
 function loadSlotToEditor(idx) {
   activeSlot = idx;
@@ -429,6 +431,16 @@ function copyShowdownTeam() {
 }
 
 function ensureDexLoaded() {
+  async function loadAbilityDescriptions() {
+  if (window.AbilitiesText && Object.keys(window.AbilitiesText).length > 0) return;
+  try {
+    const url = 'https://play.' + 'pokemonshowdown.com' + '/data/text/abilities.js';
+    const rawCode = await fetch(url).then(r => r.text());
+    const fn = new Function(rawCode + '; return typeof AbilitiesText !== "undefined" ? AbilitiesText : (typeof BattleAbilitiesText !== "undefined" ? BattleAbilitiesText : {});');
+    window.AbilitiesText = fn();
+  } catch (e) {}
+}
+
   const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
   const sourceAbil = window.BattleAbilities || {};
 
