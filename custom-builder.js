@@ -53,6 +53,7 @@ async function init() {
   await loadShowdownData();
   renderTeamBar();
   loadSlotToEditor(0);
+  setTimeout(ensureDexLoaded, 1200);
 }
 
 function populateSelects() {
@@ -431,15 +432,33 @@ function copyShowdownTeam() {
 }
 
 function ensureDexLoaded() {
-  async function loadAbilityDescriptions() {
-  if (window.AbilitiesText && Object.keys(window.AbilitiesText).length > 0) return;
-  try {
-    const url = 'https://play.' + 'pokemonshowdown.com' + '/data/text/abilities.js';
-    const rawCode = await fetch(url).then(r => r.text());
-    const fn = new Function(rawCode + '; return typeof AbilitiesText !== "undefined" ? AbilitiesText : (typeof BattleAbilitiesText !== "undefined" ? BattleAbilitiesText : {});');
-    window.AbilitiesText = fn();
-  } catch (e) {}
+  const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
+  const sourceAbil = window.BattleAbilities || {};
+  const sourceMoves = window.BattleMovedex || {};
+  const sourceItems = window.BattleItems || {};
+
+  if (!Object.keys(sourceDex).length) {
+    alert('Aguarde 2 segundos para carregar a Pokédex e clique novamente!');
+    return null;
+  }
+
+  if (!pokedexData || Object.keys(pokedexData).length === 0) {
+    pokedexData = sourceDex;
+    fillDatalist('speciesList', Object.values(sourceDex).filter(p => p.num > 0).map(p => p.name));
+  }
+  if (Object.keys(sourceAbil).length && !document.getElementById('abilitiesList')?.children.length) {
+    fillDatalist('abilitiesList', Object.values(sourceAbil).map(a => a.name));
+  }
+  if (Object.keys(sourceMoves).length && !document.getElementById('movesList')?.children.length) {
+    fillDatalist('movesList', Object.values(sourceMoves).map(m => m.name));
+  }
+  if (Object.keys(sourceItems).length && !document.getElementById('itemsList')?.children.length) {
+    fillDatalist('itemsList', Object.values(sourceItems).map(i => i.name));
+  }
+
+  return { sourceDex, sourceAbil };
 }
+
 
   const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
   const sourceAbil = window.BattleAbilities || {};
@@ -457,7 +476,7 @@ function ensureDexLoaded() {
     }
   }
   return { sourceDex, sourceAbil };
-}
+
 function rollDraftPokemon() {
   const data = ensureDexLoaded();
   if (!data) return;

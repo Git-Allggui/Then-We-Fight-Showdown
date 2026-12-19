@@ -197,17 +197,17 @@
   <datalist id="movesList"></datalist>
 
   <script>
-    window.exports = window;
-    ['pokedex.js', 'abilities.js', 'text/abilities.js'].forEach(file => {
-      const s = document.createElement('script');
-      s.src = 'https://play.' + 'pokemonshowdown.com' + '/data/' + file;
-      s.onload = () => {
-        if (window.AbilitiesText && !window.BattleAbilitiesText) {
-          window.BattleAbilitiesText = window.AbilitiesText;
-        }
-      };
-      document.head.appendChild(s);
-    });
+  window.exports = window;
+  ['pokedex.js', 'abilities.js', 'moves.js', 'items.js', 'text/abilities.js'].forEach(file => {
+    const s = document.createElement('script');
+    s.src = 'https://play.' + 'pokemonshowdown.com' + '/data/' + file;
+    s.onload = () => {
+      if (window.AbilitiesText && !window.BattleAbilitiesText) {
+        window.BattleAbilitiesText = window.AbilitiesText;
+      }
+    };
+    document.head.appendChild(s);
+  });
   </script>
   <script src="custom-builder.js?v=4"></script>
 </body>
