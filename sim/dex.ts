@@ -482,7 +482,7 @@ export class ModdedDex {
 
 	includeModData(): this {
 		for (const mod in this.dexes) {
-			//dexes[mod].includeData();
+			dexes[mod].includeData();
 		}
 		return this;
 	}
