@@ -780,3 +780,5 @@ exports.workers = 0;
 exports.subprocesses = false;
 exports.noguestsecurity = true;
 exports.watchconfig = false;
+exports.nothrottle = true;
+exports.noforcerename = true;
