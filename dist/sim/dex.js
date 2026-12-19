@@ -450,6 +450,7 @@ class ModdedDex {
   }
   includeModData() {
     for (const mod in this.dexes) {
+      dexes[mod].includeData();
     }
     return this;
   }
