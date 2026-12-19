@@ -428,6 +428,26 @@ function rollDraftPokemon() {
   document.getElementById('draftResults').style.display = 'grid';
   document.getElementById('draftPokeBox').style.display = 'block';
 }
+function ensureDexLoaded() {
+  const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
+  const sourceAbil = window.BattleAbilities || {};
+
+  if (!Object.keys(sourceDex).length) {
+    alert('Aguarde 2 segundos para carregar a Pokédex e clique novamente!');
+    return null;
+  }
+
+  if (!pokedexData || Object.keys(pokedexData).length === 0) {
+    pokedexData = sourceDex;
+    if (typeof fillDatalist === 'function') {
+      fillDatalist('speciesList', Object.values(sourceDex).filter(p => p.num > 0).map(p => p.name));
+      if (Object.keys(sourceAbil).length) {
+        fillDatalist('abilitiesList', Object.values(sourceAbil).map(a => a.name));
+      }
+    }
+  }
+  return { sourceDex, sourceAbil };
+}
 
 function rollDraftAbilities() {
   const data = ensureDexLoaded();
