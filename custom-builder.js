@@ -317,27 +317,26 @@ init();
 // --- ROLETA THEN WE FIGHT (3 POKEMON + 3 HABILIDADES) ---
 async function rollDraftOptions() {
   const onlyFinal = document.getElementById('draftOnlyFinal').checked;
+  const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
+  const sourceAbil = window.BattleAbilities || {};
 
-  // Se pokedexData ainda nao carregou, tenta carregar agora
+  if (!Object.keys(sourceDex).length) {
+    alert('Aguarde 2 segundos para carregar a Pokédex local e clique novamente!');
+    return;
+  }
+
+  // Aproveita para preencher o autocomplete do builder tambem!
   if (!pokedexData || Object.keys(pokedexData).length === 0) {
-    try {
-      const base = 'https://play.' + 'pokemonshowdown.com' + '/data/';
-      const [dexRes, abilRes] = await Promise.all([
-        fetch(base + 'pokedex.json').then(r => r.json()),
-        fetch(base + 'abilities.json').then(r => r.json())
-      ]);
-      pokedexData = dexRes;
-      if (typeof fillDatalist === 'function') {
-        fillDatalist('speciesList', Object.values(dexRes).filter(p => p.num > 0).map(p => p.name));
-        fillDatalist('abilitiesList', Object.values(abilRes).map(a => a.name));
+    pokedexData = sourceDex;
+    if (typeof fillDatalist === 'function') {
+      fillDatalist('speciesList', Object.values(sourceDex).filter(p => p.num > 0).map(p => p.name));
+      if (Object.keys(sourceAbil).length) {
+        fillDatalist('abilitiesList', Object.values(sourceAbil).map(a => a.name));
       }
-    } catch (e) {
-      alert('Não foi possível baixar a lista do Pokémon Showdown. Verifique sua conexão com a internet e tente novamente.');
-      return;
     }
   }
 
-  const allSpecies = Object.values(pokedexData);
+  const allSpecies = Object.values(sourceDex);
   const validPokes = allSpecies.filter(p => {
     if (!p.name || p.num <= 0) return false;
     if (p.forme && ['Cosplay', 'Starter', 'Totem', 'Gmax'].some(tag => p.forme.includes(tag))) return false;
@@ -345,9 +344,7 @@ async function rollDraftOptions() {
     return true;
   });
 
-  // Pega todas as habilidades da datalist ou extrai da Pokedex
-  const abOptions = Array.from(document.querySelectorAll('#abilitiesList option')).map(o => o.value).filter(v => v && v !== 'No Ability');
-  let validAbilities = abOptions;
+  let validAbilities = Object.values(sourceAbil).map(a => a.name).filter(n => n && n !== 'No Ability');
   if (!validAbilities.length) {
     const abSet = new Set();
     allSpecies.forEach(p => {
@@ -355,6 +352,7 @@ async function rollDraftOptions() {
     });
     validAbilities = Array.from(abSet);
   }
+
 
   const pickedPokes = pickRandomUnique(validPokes, 3);
   const pickedAbilities = pickRandomUnique(validAbilities, 3);
