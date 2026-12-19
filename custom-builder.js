@@ -574,7 +574,7 @@ function rollDraftPokemon() {
 
     return `
       <button type="button" class="draft-poke-row ${isShiny ? 'shiny' : ''}" onclick="applyDraftPokemon('${p.name.replace(/'/g, "\\'")}', ${isShiny})">
-        <img src="${spriteUrl}" style="width:52px; height:44px; object-fit:contain;" onerror="this.src='${getSpriteUrl(p.name, false)}'" />
+        <img src="${spriteUrl}" style="width:88px; height:76px; object-fit:contain;" onerror="this.src='${getSpriteUrl(p.name, false)}'" />
         <div>
           <div style="font-weight:700; font-size:0.98rem;">${p.name}${shinyBadge}</div>
           <div style="margin-top:4px;">${renderTypeBadges(p.types)}</div>
