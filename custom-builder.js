@@ -274,8 +274,8 @@ function updateAbilityDescription(abilityName) {
   if (!box) return;
   if (!abilityName) { box.style.display = 'none'; return; }
   const key = abilityName.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const textEntry = (window.BattleText && window.BattleText[key]) || {};
-  const desc = getBestDesc(textEntry);
+  const entry = (window.AbilitiesText && window.AbilitiesText[key]) || (window.BattleText && window.BattleText[key]) || {};
+  const desc = getBestDesc(entry);
   if (desc) {
     box.textContent = '⚡ ' + desc;
     box.style.display = 'block';
@@ -289,8 +289,8 @@ function updateItemDescription(itemName) {
   if (!box) return;
   if (!itemName) { box.style.display = 'none'; return; }
   const key = itemName.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const textEntry = (window.BattleText && window.BattleText[key]) || {};
-  const desc = getBestDesc(textEntry);
+  const entry = (window.ItemsText && window.ItemsText[key]) || (window.BattleText && window.BattleText[key]) || {};
+  const desc = getBestDesc(entry);
   if (desc) {
     box.textContent = '🎒 ' + desc;
     box.style.display = 'block';
@@ -298,6 +298,8 @@ function updateItemDescription(itemName) {
     box.style.display = 'none';
   }
 }
+
+
 
 function loadSlotToEditor(idx) {
   activeSlot = idx;
@@ -591,17 +593,20 @@ function rollDraftPokemon() {
   const data = ensureDexLoaded();
   if (!data) return;
 
-    const textMap = window.BattleText || {};
+  const abilText = window.AbilitiesText || {};
+  const battleText = window.BattleText || {};
 
-    let validAbilities = Object.entries(data.sourceAbil)
+  let validAbilities = Object.entries(data.sourceAbil)
     .filter(([key, a]) => a && a.name && a.name !== 'No Ability' && (a.num === undefined || a.num > 0))
     .map(([key, a]) => {
-      const txt = textMap[key] || {};
+      const txt = abilText[key] || battleText[key] || {};
       return {
         name: a.name,
         desc: getBestDesc(txt) || 'Sem descrição disponível.'
       };
     });
+
+
 
 
 
