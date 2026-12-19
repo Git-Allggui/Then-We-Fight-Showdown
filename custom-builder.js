@@ -260,13 +260,21 @@ function renderTypeBadges(typesArray) {
     .join('');
 }
 
+function getBestDesc(textEntry) {
+  if (!textEntry || typeof textEntry !== 'object') return '';
+  if (textEntry.shortDesc) return textEntry.shortDesc;
+  if (textEntry.desc) return textEntry.desc;
+  const fallbackKey = Object.keys(textEntry).find(k => k.toLowerCase().includes('desc') && typeof textEntry[k] === 'string');
+  return fallbackKey ? textEntry[fallbackKey] : '';
+}
+
 function updateAbilityDescription(abilityName) {
   const box = document.getElementById('abilityDescBox');
   if (!box) return;
   if (!abilityName) { box.style.display = 'none'; return; }
   const key = abilityName.toLowerCase().replace(/[^a-z0-9]/g, '');
   const textEntry = (window.BattleText && window.BattleText[key]) || {};
-  const desc = textEntry.shortDesc || textEntry.desc || '';
+  const desc = getBestDesc(textEntry);
   if (desc) {
     box.textContent = '⚡ ' + desc;
     box.style.display = 'block';
@@ -281,7 +289,7 @@ function updateItemDescription(itemName) {
   if (!itemName) { box.style.display = 'none'; return; }
   const key = itemName.toLowerCase().replace(/[^a-z0-9]/g, '');
   const textEntry = (window.BattleText && window.BattleText[key]) || {};
-  const desc = textEntry.shortDesc || textEntry.desc || '';
+  const desc = getBestDesc(textEntry);
   if (desc) {
     box.textContent = '🎒 ' + desc;
     box.style.display = 'block';
@@ -584,15 +592,16 @@ function rollDraftPokemon() {
 
     const textMap = window.BattleText || {};
 
-  let validAbilities = Object.entries(data.sourceAbil)
+    let validAbilities = Object.entries(data.sourceAbil)
     .filter(([key, a]) => a && a.name && a.name !== 'No Ability' && (a.num === undefined || a.num > 0))
     .map(([key, a]) => {
       const txt = textMap[key] || {};
       return {
         name: a.name,
-        desc: txt.shortDesc || txt.desc || 'Sem descrição disponível.'
+        desc: getBestDesc(txt) || 'Sem descrição disponível.'
       };
     });
+
 
 
   if (!validAbilities.length) {
