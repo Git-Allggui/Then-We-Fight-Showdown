@@ -143,10 +143,11 @@ function injectDataScript(relativePath) {
 }
 
 async function loadAllShowdownScripts() {
-  const files = ['pokedex.js', 'abilities.js', 'moves.js', 'items.js', 'text.js'];
+  const files = ['pokedex.js', 'abilities.js', 'moves.js', 'items.js', 'text.js', 'text/abilities.js', 'text/items.js'];
   for (const f of files) {
     await injectDataScript(f);
   }
+
 
 
   if (window.BattlePokedex) {
