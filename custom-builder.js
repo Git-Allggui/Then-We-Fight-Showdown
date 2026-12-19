@@ -314,18 +314,16 @@ function copyShowdownTeam() {
 }
 init();
 
-// --- ROLETA THEN WE FIGHT (3 POKEMON + 3 HABILIDADES) ---
-async function rollDraftOptions() {
-  const onlyFinal = document.getElementById('draftOnlyFinal').checked;
+// --- ROLETA THEN WE FIGHT (SORTEIO SEPARADO + FILTROS AVANCADOS) ---
+function ensureDexLoaded() {
   const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
   const sourceAbil = window.BattleAbilities || {};
 
   if (!Object.keys(sourceDex).length) {
-    alert('Aguarde 2 segundos para carregar a Pokédex local e clique novamente!');
-    return;
+    alert('Aguarde 2 segundos para carregar a Pokédex e clique novamente!');
+    return null;
   }
 
-  // Aproveita para preencher o autocomplete do builder tambem!
   if (!pokedexData || Object.keys(pokedexData).length === 0) {
     pokedexData = sourceDex;
     if (typeof fillDatalist === 'function') {
@@ -335,41 +333,95 @@ async function rollDraftOptions() {
       }
     }
   }
+  return { sourceDex, sourceAbil };
+}
 
-  const allSpecies = Object.values(sourceDex);
-  const validPokes = allSpecies.filter(p => {
+function rollDraftPokemon() {
+  const data = ensureDexLoaded();
+  if (!data) return;
+
+  const allowNormal = document.getElementById('fltNormal').checked;
+  const allowLegend = document.getElementById('fltLegend').checked;
+  const allowMega = document.getElementById('fltMega').checked;
+  const finalOnly = document.getElementById('fltFinalOnly').checked;
+  const reqType = document.getElementById('fltType').value;
+  const minBst = parseInt(document.getElementById('fltMinBst').value, 10) || 0;
+  const statKey = document.getElementById('fltStatKey').value;
+  const minStatVal = parseInt(document.getElementById('fltStatVal').value, 10) || 0;
+
+  const legendTags = ['Restricted Legendary', 'Sub-Legendary', 'Mythical', 'Ultra Beast', 'Paradox'];
+
+  const validPokes = Object.values(data.sourceDex).filter(p => {
     if (!p.name || p.num <= 0) return false;
     if (p.forme && ['Cosplay', 'Starter', 'Totem', 'Gmax'].some(tag => p.forme.includes(tag))) return false;
-    if (onlyFinal && p.evos && p.evos.length > 0) return false;
+
+    const isMega = Boolean(p.forme && p.forme.startsWith('Mega'));
+    const isLegend = Boolean(p.tags && p.tags.some(t => legendTags.includes(t)));
+    const isNormal = !isMega && !isLegend;
+
+    // Filtro de categoria
+    if (isMega && !allowMega) return false;
+    if (isLegend && !allowLegend) return false;
+    if (isNormal && !allowNormal) return false;
+
+    // Apenas evolucoes finais (Megas ja sao finais)
+    if (finalOnly && !isMega && p.evos && p.evos.length > 0) return false;
+
+    // Filtro de tipagem
+    if (reqType && (!p.types || !p.types.includes(reqType))) return false;
+
+    // Filtro de BST minimo
+    const bst = Object.values(p.baseStats).reduce((a, b) => a + b, 0);
+    if (bst < minBst) return false;
+
+    // Filtro de status especifico minimo
+    if (statKey && (p.baseStats[statKey] || 0) < minStatVal) return false;
+
     return true;
   });
 
-  let validAbilities = Object.values(sourceAbil).map(a => a.name).filter(n => n && n !== 'No Ability');
+  if (!validPokes.length) {
+    alert('Nenhum Pokémon encontrado com essa combinação de filtros! Tente afrouxar algum valor.');
+    return;
+  }
+
+  const pickedPokes = pickRandomUnique(validPokes, 3);
+  const pokeListEl = document.getElementById('draftPokeList');
+
+  pokeListEl.innerHTML = pickedPokes.map(p => {
+    const bst = Object.values(p.baseStats).reduce((a, b) => a + b, 0);
+    const statBadge = statKey ? ` • ${statKey.toUpperCase()}: ${p.baseStats[statKey]}` : '';
+    return `
+      <button type="button" onclick="applyDraftPokemon('${p.name.replace(/'/g, "\\'")}')"
+        style="display:flex; align-items:center; gap:10px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:6px 10px; cursor:pointer; text-align:left;">
+        <img src="${getSpriteUrl(p.name)}" style="width:40px; height:30px; object-fit:contain;" onerror="this.style.display='none'" />
+        <div>
+          <div style="font-weight:700; font-size:0.9rem;">${p.name}</div>
+          <div style="font-size:0.75rem; color:#94a3b8;">${p.types.join(' / ')} • BST: ${bst}${statBadge}</div>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  document.getElementById('draftResults').style.display = 'grid';
+  document.getElementById('draftPokeBox').style.display = 'block';
+}
+
+function rollDraftAbilities() {
+  const data = ensureDexLoaded();
+  if (!data) return;
+
+  let validAbilities = Object.values(data.sourceAbil).map(a => a.name).filter(n => n && n !== 'No Ability');
   if (!validAbilities.length) {
     const abSet = new Set();
-    allSpecies.forEach(p => {
+    Object.values(data.sourceDex).forEach(p => {
       if (p.abilities) Object.values(p.abilities).forEach(ab => { if (ab && ab !== 'No Ability') abSet.add(ab); });
     });
     validAbilities = Array.from(abSet);
   }
 
-
-  const pickedPokes = pickRandomUnique(validPokes, 3);
   const pickedAbilities = pickRandomUnique(validAbilities, 3);
-
-  const pokeListEl = document.getElementById('draftPokeList');
   const abListEl = document.getElementById('draftAbilityList');
-
-  pokeListEl.innerHTML = pickedPokes.map(p => `
-    <button type="button" onclick="applyDraftPokemon('${p.name.replace(/'/g, "\\'")}')"
-      style="display:flex; align-items:center; gap:10px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:6px 10px; cursor:pointer; text-align:left;">
-      <img src="${getSpriteUrl(p.name)}" style="width:40px; height:30px; object-fit:contain;" onerror="this.style.display='none'" />
-      <div>
-        <div style="font-weight:700; font-size:0.9rem;">${p.name}</div>
-        <div style="font-size:0.75rem; color:#94a3b8;">${p.types.join(' / ')} • BST: ${Object.values(p.baseStats).reduce((a,b)=>a+b,0)}</div>
-      </div>
-    </button>
-  `).join('');
 
   abListEl.innerHTML = pickedAbilities.map(abName => `
     <button type="button" onclick="applyDraftAbility('${abName.replace(/'/g, "\\'")}')"
@@ -379,6 +431,7 @@ async function rollDraftOptions() {
   `).join('');
 
   document.getElementById('draftResults').style.display = 'grid';
+  document.getElementById('draftAbilityBox').style.display = 'block';
 }
 
 function pickRandomUnique(arr, count) {
@@ -401,9 +454,7 @@ function applyDraftPokemon(speciesName) {
 
 function applyDraftAbility(abilityName) {
   const input = document.getElementById('abilityInput');
-  if (input) {
-    input.value = abilityName;
-  }
+  if (input) input.value = abilityName;
   if (typeof team !== 'undefined' && team[activeSlot]) {
     team[activeSlot].ability = abilityName;
     if (typeof persist === 'function') persist();
