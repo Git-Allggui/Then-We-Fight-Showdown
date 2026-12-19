@@ -134,8 +134,14 @@
 </div>
 
 <div class="toast" id="toast">✅ Time copiado! Cole no Teambuilder do Showdown.</div>
-<script src="https://pokemonshowdown.com"></script>
-<script src="https://pokemonshowdown.com"></script>
+<script>
+  ['pokedex.js', 'abilities.js'].forEach(file => {
+    const s = document.createElement('script');
+    s.src = 'https://play.' + 'pokemonshowdown.com' + '/data/' + file;
+    document.head.appendChild(s);
+  });
+</script>
+
 
 
 <script src="custom-builder.js"></script>
