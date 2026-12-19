@@ -143,10 +143,11 @@ function injectDataScript(relativePath) {
 }
 
 async function loadAllShowdownScripts() {
-  const files = ['pokedex.js', 'abilities.js', 'moves.js', 'items.js', 'text/abilities.js', 'text/items.js'];
+  const files = ['pokedex.js', 'abilities.js', 'moves.js', 'items.js', 'text.js'];
   for (const f of files) {
     await injectDataScript(f);
   }
+
 
   if (window.BattlePokedex) {
     pokedexData = window.BattlePokedex;
@@ -264,10 +265,8 @@ function updateAbilityDescription(abilityName) {
   if (!box) return;
   if (!abilityName) { box.style.display = 'none'; return; }
   const key = abilityName.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const textMap = window.BattleAbilitiesText || window.AbilitiesText || {};
-  const abText = textMap[key] || {};
-  const abData = (window.BattleAbilities && window.BattleAbilities[key]) || {};
-  const desc = abText.shortDesc || abText.desc || abData.shortDesc || abData.desc || '';
+  const textEntry = (window.BattleText && window.BattleText[key]) || {};
+  const desc = textEntry.shortDesc || textEntry.desc || '';
   if (desc) {
     box.textContent = '⚡ ' + desc;
     box.style.display = 'block';
@@ -275,15 +274,14 @@ function updateAbilityDescription(abilityName) {
     box.style.display = 'none';
   }
 }
+
 function updateItemDescription(itemName) {
   const box = document.getElementById('itemDescBox');
   if (!box) return;
   if (!itemName) { box.style.display = 'none'; return; }
   const key = itemName.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const textMap = window.BattleItemsText || window.ItemsText || {};
-  const itemText = textMap[key] || {};
-  const itemData = (window.BattleItems && window.BattleItems[key]) || {};
-  const desc = itemText.shortDesc || itemText.desc || itemData.shortDesc || itemData.desc || '';
+  const textEntry = (window.BattleText && window.BattleText[key]) || {};
+  const desc = textEntry.shortDesc || textEntry.desc || '';
   if (desc) {
     box.textContent = '🎒 ' + desc;
     box.style.display = 'block';
@@ -291,6 +289,7 @@ function updateItemDescription(itemName) {
     box.style.display = 'none';
   }
 }
+
 
 function loadSlotToEditor(idx) {
   activeSlot = idx;
@@ -584,7 +583,7 @@ function rollDraftAbilities() {
   const data = ensureDexLoaded();
   if (!data) return;
 
-  const textMap = window.BattleAbilitiesText || window.AbilitiesText || {};
+  const textMap = window.BattleText || {};
 
   let validAbilities = Object.entries(data.sourceAbil)
     .filter(([key, a]) => a && a.name && a.name !== 'No Ability' && (a.num === undefined || a.num > 0))
@@ -592,9 +591,10 @@ function rollDraftAbilities() {
       const txt = textMap[key] || {};
       return {
         name: a.name,
-        desc: txt.shortDesc || txt.desc || a.shortDesc || a.desc || 'Sem descrição disponível.'
+        desc: txt.shortDesc || txt.desc || 'Sem descrição disponível.'
       };
     });
+
 
   if (!validAbilities.length) {
     const abSet = new Set();
