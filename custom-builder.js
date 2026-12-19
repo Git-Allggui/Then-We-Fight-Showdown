@@ -315,16 +315,29 @@ function copyShowdownTeam() {
 init();
 
 // --- ROLETA THEN WE FIGHT (3 POKEMON + 3 HABILIDADES) ---
-function rollDraftOptions() {
+async function rollDraftOptions() {
   const onlyFinal = document.getElementById('draftOnlyFinal').checked;
-  const allSpecies = Object.values(pokedexData || {});
 
-  if (!allSpecies.length) {
-    alert('Aguarde os dados da Pokédex carregarem ou recarregue a página!');
-    return;
+  // Se pokedexData ainda nao carregou, tenta carregar agora
+  if (!pokedexData || Object.keys(pokedexData).length === 0) {
+    try {
+      const base = 'https://play.' + 'pokemonshowdown.com' + '/data/';
+      const [dexRes, abilRes] = await Promise.all([
+        fetch(base + 'pokedex.json').then(r => r.json()),
+        fetch(base + 'abilities.json').then(r => r.json())
+      ]);
+      pokedexData = dexRes;
+      if (typeof fillDatalist === 'function') {
+        fillDatalist('speciesList', Object.values(dexRes).filter(p => p.num > 0).map(p => p.name));
+        fillDatalist('abilitiesList', Object.values(abilRes).map(a => a.name));
+      }
+    } catch (e) {
+      alert('Não foi possível baixar a lista do Pokémon Showdown. Verifique sua conexão com a internet e tente novamente.');
+      return;
+    }
   }
 
-  // Filtra formas cosméticas/inutilizáveis e opcionalmente pré-evoluções
+  const allSpecies = Object.values(pokedexData);
   const validPokes = allSpecies.filter(p => {
     if (!p.name || p.num <= 0) return false;
     if (p.forme && ['Cosplay', 'Starter', 'Totem', 'Gmax'].some(tag => p.forme.includes(tag))) return false;
@@ -332,16 +345,16 @@ function rollDraftOptions() {
     return true;
   });
 
-  // Extrai todas as habilidades únicas existentes na Pokédex carregada
-  const abilitySet = new Set();
-  allSpecies.forEach(p => {
-    if (p.abilities) {
-      Object.values(p.abilities).forEach(ab => {
-        if (ab && ab !== 'No Ability') abilitySet.add(ab);
-      });
-    }
-  });
-  const validAbilities = Array.from(abilitySet);
+  // Pega todas as habilidades da datalist ou extrai da Pokedex
+  const abOptions = Array.from(document.querySelectorAll('#abilitiesList option')).map(o => o.value).filter(v => v && v !== 'No Ability');
+  let validAbilities = abOptions;
+  if (!validAbilities.length) {
+    const abSet = new Set();
+    allSpecies.forEach(p => {
+      if (p.abilities) Object.values(p.abilities).forEach(ab => { if (ab && ab !== 'No Ability') abSet.add(ab); });
+    });
+    validAbilities = Array.from(abSet);
+  }
 
   const pickedPokes = pickRandomUnique(validPokes, 3);
   const pickedAbilities = pickRandomUnique(validAbilities, 3);
@@ -381,21 +394,17 @@ function pickRandomUnique(arr, count) {
 }
 
 function applyDraftPokemon(speciesName) {
-  const input = document.getElementById('speciesInput') || document.querySelector('input[list="speciesList"]');
+  const input = document.getElementById('speciesInput');
   if (input) {
     input.value = speciesName;
-    input.dispatchEvent(new Event('change'));
-    input.dispatchEvent(new Event('input'));
+    if (typeof onSpeciesChange === 'function') onSpeciesChange();
   }
-  if (typeof selectSpecies === 'function') selectSpecies(speciesName);
 }
 
 function applyDraftAbility(abilityName) {
-  const input = document.getElementById('abilityInput') || document.querySelector('input[list="abilityList"]');
+  const input = document.getElementById('abilityInput');
   if (input) {
     input.value = abilityName;
-    input.dispatchEvent(new Event('change'));
-    input.dispatchEvent(new Event('input'));
   }
   if (typeof team !== 'undefined' && team[activeSlot]) {
     team[activeSlot].ability = abilityName;
@@ -403,3 +412,4 @@ function applyDraftAbility(abilityName) {
     if (typeof renderTeamBar === 'function') renderTeamBar();
   }
 }
+
