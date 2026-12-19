@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Custom Fusion & Stat Teambuilder</title>
+  <link rel="stylesheet" href="custom-builder.css" />
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>⚡ Custom Fusion & Stat Teambuilder</h1>
+    <button class="btn-success" onclick="copyShowdownTeam()">📋 Copiar Time para o Showdown</button>
+  </header>
+
+  <div class="team-bar" id="teamBar"></div>
+
+  <div class="editor-grid">
+    <div class="card">
+      <h2>1. Espécie, Sprite e Tipos</h2>
+      <div class="sprite-box">
+        <img id="pokeSprite" src="https://pokemonshowdown.com" alt="Sprite" />
+        <div id="bstDisplay" class="bst-badge">BST Total: 534</div>
+      </div>
+
+      <div class="form-group">
+        <label>Base Pokémon (Sprite & Som)</label>
+        <input type="text" id="speciesInput" list="speciesList" placeholder="Ex: Charizard, Mewtwo..." onchange="onSpeciesChange()" />
+        <datalist id="speciesList"></datalist>
+      </div>
+
+      <div class="form-group">
+        <label>Nome na Batalha (Opcional)</label>
+        <input type="text" id="nicknameInput" placeholder="Ex: Charitwo" oninput="saveCurrentSlot()" />
+      </div>
+
+      <div class="row-2">
+        <div class="form-group">
+          <label>Tipo 1</label>
+          <select id="type1Select" onchange="saveCurrentSlot()"></select>
+        </div>
+        <div class="form-group">
+          <label>Tipo 2</label>
+          <select id="type2Select" onchange="saveCurrentSlot()"></select>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="form-group">
+          <label>Nível (Level)</label>
+          <input type="number" id="levelInput" min="1" max="100" value="100" oninput="renderStats(); persist();" />
+        </div>
+        <div class="form-group">
+          <label>Tera Type</label>
+          <select id="teraSelect" onchange="saveCurrentSlot()"></select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Natureza (Nature)</label>
+        <select id="natureSelect" onchange="renderStats(); persist();"></select>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Status Base (Base Stats) & EVs</h2>
+      <div id="statsContainer"></div>
+
+      <div style="margin-top:12px;">
+        <label>Distribuição de EVs (Máx. 252 cada)</label>
+        <div class="row-3">
+          <div><label class="mini-label">HP EV</label><input type="number" id="ev_hp" min="0" max="252" value="84" oninput="onEvInput('hp', this.value)" /></div>
+          <div><label class="mini-label">Atk EV</label><input type="number" id="ev_atk" min="0" max="252" value="84" oninput="onEvInput('atk', this.value)" /></div>
+          <div><label class="mini-label">Def EV</label><input type="number" id="ev_def" min="0" max="252" value="84" oninput="onEvInput('def', this.value)" /></div>
+          <div><label class="mini-label">SpA EV</label><input type="number" id="ev_spa" min="0" max="252" value="84" oninput="onEvInput('spa', this.value)" /></div>
+          <div><label class="mini-label">SpD EV</label><input type="number" id="ev_spd" min="0" max="252" value="84" oninput="onEvInput('spd', this.value)" /></div>
+          <div><label class="mini-label">Spe EV</label><input type="number" id="ev_spe" min="0" max="252" value="84" oninput="onEvInput('spe', this.value)" /></div>
+        </div>
+      </div>
+
+      <h2 style="margin-top:20px;">3. Habilidade, Item & Golpes</h2>
+      <div class="row-2">
+        <div class="form-group">
+          <label>Habilidade (Qualquer uma)</label>
+          <input type="text" id="abilityInput" list="abilitiesList" placeholder="Ex: Huge Power, Levitate..." oninput="saveCurrentSlot()" />
+          <datalist id="abilitiesList"></datalist>
+        </div>
+        <div class="form-group">
+          <label>Item Segurado</label>
+          <input type="text" id="itemInput" list="itemsList" placeholder="Ex: Leftovers, Life Orb..." oninput="saveCurrentSlot()" />
+          <datalist id="itemsList"></datalist>
+        </div>
+      </div>
+
+      <label>Golpes (Até 4 golpes livres)</label>
+      <div class="moves-grid">
+        <input type="text" id="move1" list="movesList" placeholder="Golpe 1" oninput="saveCurrentSlot()" />
+        <input type="text" id="move2" list="movesList" placeholder="Golpe 2" oninput="saveCurrentSlot()" />
+        <input type="text" id="move3" list="movesList" placeholder="Golpe 3" oninput="saveCurrentSlot()" />
+        <input type="text" id="move4" list="movesList" placeholder="Golpe 4" oninput="saveCurrentSlot()" />
+      </div>
+      <datalist id="movesList"></datalist>
+
+      <div class="actions">
+        <button class="btn-primary" onclick="copyShowdownTeam()">📋 Copiar Time Completo</button>
+        <button class="btn-danger" onclick="resetSlot()">🗑️ Resetar Slot Atual</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">✅ Time copiado! Cole no Teambuilder do Showdown.</div>
+<script src="custom-builder.js"></script>
+</body>
+</html>
