@@ -169,9 +169,13 @@
 
         <div class="long-select-box" style="margin-top:12px;">
           <label style="text-align:center; color:#f59e0b; font-size:0.9rem;">🎒 Item Segurado</label>
-          <input id="itemInput" class="long-centered-input" list="itemsList" placeholder="Digite ou selecione o item..." oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
+          <div style="display:flex; align-items:center; justify-content:center; gap:10px; width:100%;">
+            <img id="itemSprite" src="" alt="" style="width:32px; height:32px; object-fit:contain; image-rendering:pixelated; display:none;" />
+            <input id="itemInput" class="long-centered-input" list="itemsList" placeholder="Digite ou selecione o item..." oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
+          </div>
           <div id="itemDescBox" class="long-desc-box" style="display:none;"></div>
         </div>
+
 
 
         <div class="form-group">

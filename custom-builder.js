@@ -298,9 +298,23 @@ function updateAbilityDescription(abilityName) {
 
 function updateItemDescription(itemName) {
   const box = document.getElementById('itemDescBox');
-  if (!box) return;
-  if (!itemName) { box.style.display = 'none'; return; }
+  const spriteEl = document.getElementById('itemSprite');
+
+  if (!itemName) {
+    if (box) box.style.display = 'none';
+    if (spriteEl) spriteEl.style.display = 'none';
+    return;
+  }
+
   const key = itemName.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  if (spriteEl) {
+    spriteEl.src = 'https://play.' + 'pokemonshowdown.com' + '/sprites/itemicons/' + key + '.png';
+    spriteEl.style.display = 'block';
+    spriteEl.onerror = () => { spriteEl.style.display = 'none'; };
+  }
+
+  if (!box) return;
   const entry = (window.ItemsText && window.ItemsText[key]) || (window.BattleText && window.BattleText[key]) || {};
   const desc = getBestDesc(entry);
   if (desc) {
@@ -310,6 +324,7 @@ function updateItemDescription(itemName) {
     box.style.display = 'none';
   }
 }
+
 
 
 
