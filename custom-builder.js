@@ -11,25 +11,40 @@ const STAT_KEYS = [
   { key: 'spa', label: 'SpA' }, { key: 'spd', label: 'SpD' }, { key: 'spe', label: 'Spe' }
 ];
 
+const QUESTION_SPRITE = 'https://play.' + 'pokemonshowdown.com' + '/sprites/gen5/0.png';
+
 let pokedexData = {};
-let activeSlot = 0;
+let activeSlot = 0; // 0..5 = Titulares | 6..9 = Reservas
+
+function emptySlot() {
+  return {
+    species: '', nickname: '', type1: 'Normal', type2: '', level: 100, tera: 'Normal', nature: 'Hardy',
+    shiny: false,
+    stats: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+    evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
+    ability: '', item: '', moves: ['', '', '', '']
+  };
+}
 
 function defaultSlot(species, type1, type2, stats, ability, item, moves) {
   return {
     species, nickname: '', type1, type2, level: 100, tera: type1, nature: 'Hardy',
+    shiny: false,
     stats: { ...stats },
     evs: { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 },
     ability, item, moves: [...moves]
   };
 }
 
-let team = JSON.parse(localStorage.getItem('customFusionTeamV2')) || [
+let savedTeam = JSON.parse(localStorage.getItem('customFusionTeamV3'));
+let team = savedTeam && savedTeam.length === 10 ? savedTeam : [
   defaultSlot('Charizard', 'Fire', 'Flying', { hp: 78, atk: 84, def: 78, spa: 109, spd: 85, spe: 100 }, 'Blaze', 'Heavy-Duty Boots', ['Flamethrower', 'Air Slash', 'Roost', 'Dragon Pulse']),
   defaultSlot('Blastoise', 'Water', '', { hp: 79, atk: 83, def: 100, spa: 85, spd: 105, spe: 78 }, 'Torrent', 'Leftovers', ['Surf', 'Ice Beam', 'Rapid Spin', 'Dark Pulse']),
   defaultSlot('Venusaur', 'Grass', 'Poison', { hp: 80, atk: 82, def: 83, spa: 100, spd: 100, spe: 80 }, 'Overgrow', 'Black Sludge', ['Giga Drain', 'Sludge Bomb', 'Earth Power', 'Synthesis']),
   defaultSlot('Pikachu', 'Electric', '', { hp: 35, atk: 55, def: 40, spa: 50, spd: 50, spe: 90 }, 'Static', 'Light Ball', ['Thunderbolt', 'Volt Tackle', 'Surf', 'Quick Attack']),
   defaultSlot('Gengar', 'Ghost', 'Poison', { hp: 60, atk: 65, def: 60, spa: 130, spd: 75, spe: 110 }, 'Cursed Body', 'Focus Sash', ['Shadow Ball', 'Sludge Wave', 'Focus Blast', 'Nasty Plot']),
-  defaultSlot('Dragonite', 'Dragon', 'Flying', { hp: 91, atk: 134, def: 95, spa: 100, spd: 100, spe: 80 }, 'Multiscale', 'Lum Berry', ['Dragon Dance', 'Outrage', 'Extreme Speed', 'Earthquake'])
+  defaultSlot('Dragonite', 'Dragon', 'Flying', { hp: 91, atk: 134, def: 95, spa: 100, spd: 100, spe: 80 }, 'Multiscale', 'Lum Berry', ['Dragon Dance', 'Outrage', 'Extreme Speed', 'Earthquake']),
+  emptySlot(), emptySlot(), emptySlot(), emptySlot()
 ];
 
 async function init() {
@@ -83,9 +98,9 @@ function buildStatRows() {
     const inp = document.createElement('input');
     inp.type = 'number';
     inp.id = 'stat_' + s.key;
-    inp.min = 1;
+    inp.min = 0;
     inp.max = 255;
-    inp.value = 80;
+    inp.value = 0;
     inp.oninput = () => onStatInput(s.key, inp.value);
 
     const barBg = document.createElement('div');
@@ -93,13 +108,13 @@ function buildStatRows() {
     const barFill = document.createElement('div');
     barFill.className = 'stat-bar-fill';
     barFill.id = 'bar_' + s.key;
-    barFill.style.width = '35%';
+    barFill.style.width = '0%';
     barBg.appendChild(barFill);
 
     const fin = document.createElement('div');
     fin.className = 'stat-final';
     fin.id = 'final_' + s.key;
-    fin.textContent = '201';
+    fin.textContent = '0';
 
     row.append(lbl, inp, barBg, fin);
     container.appendChild(row);
@@ -108,6 +123,7 @@ function buildStatRows() {
 
 function fillDatalist(id, items) {
   const dl = document.getElementById(id);
+  if (!dl) return;
   dl.innerHTML = '';
   items.forEach(val => {
     const opt = document.createElement('option');
@@ -131,21 +147,28 @@ async function loadShowdownData() {
     fillDatalist('itemsList', Object.values(itemsRes).map(i => i.name));
     fillDatalist('abilitiesList', Object.values(abilRes).map(a => a.name));
   } catch (e) {
-    console.warn('Autocomplete externo indisponivel.', e);
+    // Fallback preenchido por BattlePokedex/BattleAbilities via script
   }
 }
 
 function onSpeciesChange() {
   const name = document.getElementById('speciesInput').value.trim();
+  if (!name) {
+    saveCurrentSlot();
+    return;
+  }
+  const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
   const key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const entry = pokedexData[key];
+  const entry = sourceDex[key];
   if (entry) {
     team[activeSlot].species = entry.name;
     team[activeSlot].type1 = entry.types[0] || 'Normal';
     team[activeSlot].type2 = entry.types[1] || '';
     team[activeSlot].tera = entry.types[0] || 'Normal';
     team[activeSlot].stats = { ...entry.baseStats };
-    team[activeSlot].ability = entry.abilities ? entry.abilities['0'] : '';
+    if (!team[activeSlot].ability && entry.abilities) {
+      team[activeSlot].ability = entry.abilities['0'] || '';
+    }
     loadSlotToEditor(activeSlot);
   } else {
     saveCurrentSlot();
@@ -153,7 +176,7 @@ function onSpeciesChange() {
 }
 
 function onStatInput(key, val) {
-  team[activeSlot].stats[key] = Math.max(1, Math.min(255, parseInt(val, 10) || 1));
+  team[activeSlot].stats[key] = Math.max(0, Math.min(255, parseInt(val, 10) || 0));
   renderStats();
   persist();
 }
@@ -174,11 +197,12 @@ function renderStats() {
 
   let bst = 0;
   STAT_KEYS.forEach(s => {
-    const base = p.stats[s.key];
-    const ev = p.evs ? (p.evs[s.key] || 0) : 84;
+    const base = p.stats[s.key] || 0;
+    const ev = p.evs ? (p.evs[s.key] || 0) : 0;
     bst += base;
     document.getElementById('stat_' + s.key).value = base;
-    document.getElementById('ev_' + s.key).value = ev;
+    const evInput = document.getElementById('ev_' + s.key);
+    if (evInput) evInput.value = ev;
 
     const pct = Math.min(100, Math.round((base / 200) * 100));
     const bar = document.getElementById('bar_' + s.key);
@@ -186,49 +210,77 @@ function renderStats() {
     bar.style.background = base >= 120 ? '#22c55e' : base >= 80 ? '#38bdf8' : '#f59e0b';
 
     let finalVal = 0;
-    if (s.key === 'hp') {
-      finalVal = Math.floor(((2 * base + 31 + Math.floor(ev / 4)) * lvl) / 100) + lvl + 10;
-    } else {
-      let raw = Math.floor(((2 * base + 31 + Math.floor(ev / 4)) * lvl) / 100) + 5;
-      if (upStat === s.key) raw = Math.floor(raw * 1.1);
-      if (downStat === s.key) raw = Math.floor(raw * 0.9);
-      finalVal = raw;
+    if (base > 0) {
+      if (s.key === 'hp') {
+        finalVal = Math.floor(((2 * base + 31 + Math.floor(ev / 4)) * lvl) / 100) + lvl + 10;
+      } else {
+        let raw = Math.floor(((2 * base + 31 + Math.floor(ev / 4)) * lvl) / 100) + 5;
+        if (upStat === s.key) raw = Math.floor(raw * 1.1);
+        if (downStat === s.key) raw = Math.floor(raw * 0.9);
+        finalVal = raw;
+      }
     }
     document.getElementById('final_' + s.key).textContent = finalVal;
   });
   document.getElementById('bstDisplay').textContent = 'BST Total: ' + bst;
 }
 
-function getSpriteUrl(speciesName) {
+function getSpriteUrl(speciesName, isShiny = false) {
+  if (!speciesName) return QUESTION_SPRITE;
   const spriteId = speciesName.toLowerCase().replace(/[^a-z0-9-]/g, '');
-  return 'https://play.' + 'pokemonshowdown.com' + '/sprites/gen5/' + spriteId + '.png';
+  const folder = isShiny ? 'gen5-shiny' : 'gen5';
+  return 'https://play.' + 'pokemonshowdown.com' + '/sprites/' + folder + '/' + spriteId + '.png';
+}
+
+function updateAbilityDescription(abilityName) {
+  const box = document.getElementById('abilityDescBox');
+  if (!box) return;
+  if (!abilityName || !window.BattleAbilities) {
+    box.style.display = 'none';
+    return;
+  }
+  const key = abilityName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ab = window.BattleAbilities[key];
+  if (ab && (ab.shortDesc || ab.desc)) {
+    box.textContent = '⚡ ' + (ab.shortDesc || ab.desc);
+    box.style.display = 'block';
+  } else {
+    box.style.display = 'none';
+  }
 }
 
 function loadSlotToEditor(idx) {
   activeSlot = idx;
   const p = team[idx];
-  document.getElementById('speciesInput').value = p.species;
-  document.getElementById('nicknameInput').value = p.nickname;
-  document.getElementById('type1Select').value = p.type1;
-  document.getElementById('type2Select').value = p.type2;
-  document.getElementById('levelInput').value = p.level;
-  document.getElementById('teraSelect').value = p.tera;
+  document.getElementById('speciesInput').value = p.species || '';
+  document.getElementById('nicknameInput').value = p.nickname || '';
+  document.getElementById('type1Select').value = p.type1 || 'Normal';
+  document.getElementById('type2Select').value = p.type2 || '';
+  document.getElementById('levelInput').value = p.level || 100;
+  document.getElementById('teraSelect').value = p.tera || 'Normal';
   document.getElementById('natureSelect').value = p.nature || 'Hardy';
-  document.getElementById('abilityInput').value = p.ability;
-  document.getElementById('itemInput').value = p.item;
-  document.getElementById('move1').value = p.moves[0] || '';
-  document.getElementById('move2').value = p.moves[1] || '';
-  document.getElementById('move3').value = p.moves[2] || '';
-  document.getElementById('move4').value = p.moves[3] || '';
+  document.getElementById('abilityInput').value = p.ability || '';
+  document.getElementById('itemInput').value = p.item || '';
+  document.getElementById('move1').value = (p.moves && p.moves[0]) || '';
+  document.getElementById('move2').value = (p.moves && p.moves[1]) || '';
+  document.getElementById('move3').value = (p.moves && p.moves[2]) || '';
+  document.getElementById('move4').value = (p.moves && p.moves[3]) || '';
 
-  document.getElementById('pokeSprite').src = getSpriteUrl(p.species);
+  const shinyCheckbox = document.getElementById('shinyInput') || document.getElementById('isShiny');
+  if (shinyCheckbox) shinyCheckbox.checked = Boolean(p.shiny);
+
+  const spriteEl = document.getElementById('pokeSprite');
+  spriteEl.src = getSpriteUrl(p.species, p.shiny);
+  spriteEl.onerror = () => { spriteEl.src = QUESTION_SPRITE; };
+
+  updateAbilityDescription(p.ability);
   renderStats();
   renderTeamBar();
 }
 
 function saveCurrentSlot() {
   const p = team[activeSlot];
-  p.species = document.getElementById('speciesInput').value.trim() || 'Pikachu';
+  p.species = document.getElementById('speciesInput').value.trim();
   p.nickname = document.getElementById('nicknameInput').value.trim();
   p.type1 = document.getElementById('type1Select').value;
   p.type2 = document.getElementById('type2Select').value;
@@ -242,46 +294,96 @@ function saveCurrentSlot() {
     document.getElementById('move2').value.trim(),
     document.getElementById('move3').value.trim(),
     document.getElementById('move4').value.trim()
-  ].filter(Boolean);
+  ];
 
-  document.getElementById('pokeSprite').src = getSpriteUrl(p.species);
+  const shinyCheckbox = document.getElementById('shinyInput') || document.getElementById('isShiny');
+  if (shinyCheckbox) p.shiny = shinyCheckbox.checked;
+
+  const spriteEl = document.getElementById('pokeSprite');
+  spriteEl.src = getSpriteUrl(p.species, p.shiny);
+  spriteEl.onerror = () => { spriteEl.src = QUESTION_SPRITE; };
+
+  updateAbilityDescription(p.ability);
   persist();
   renderTeamBar();
 }
 
+function createSlotCard(p, idx, isBench) {
+  const card = document.createElement('div');
+  card.className = 'slot-card' + (isBench ? ' bench' : '') + (idx === activeSlot ? ' active' : '');
+  card.onclick = () => loadSlotToEditor(idx);
+
+  const img = document.createElement('img');
+  img.src = getSpriteUrl(p.species, p.shiny);
+  img.onerror = () => { img.src = QUESTION_SPRITE; };
+
+  const nameDiv = document.createElement('div');
+  nameDiv.className = 'slot-name';
+  if (!p.species) {
+    nameDiv.textContent = isBench ? 'Reserva Vazia' : 'Slot Vazio (?)';
+    nameDiv.style.color = '#64748b';
+  } else {
+    nameDiv.textContent = (p.shiny ? '✨ ' : '') + (p.nickname || p.species);
+  }
+
+  const typesDiv = document.createElement('div');
+  typesDiv.className = 'slot-types';
+  typesDiv.textContent = !p.species ? 'Não sorteado' : (p.type2 ? (p.type1 + ' / ' + p.type2) : p.type1);
+
+  const swapBtn = document.createElement('button');
+  swapBtn.type = 'button';
+  swapBtn.className = 'swap-btn';
+  swapBtn.textContent = isBench ? '⬆ Mover p/ Titular' : '⬇ Mover p/ Reserva';
+  swapBtn.onclick = (e) => {
+    e.stopPropagation();
+    swapBenchAndStarter(idx, isBench);
+  };
+
+  card.append(img, nameDiv, typesDiv, swapBtn);
+  return card;
+}
+
+function swapBenchAndStarter(idx, isBench) {
+  if (isBench) {
+    const targetStarter = (activeSlot >= 0 && activeSlot < 6) ? activeSlot : 0;
+    const temp = team[targetStarter];
+    team[targetStarter] = team[idx];
+    team[idx] = temp;
+    loadSlotToEditor(targetStarter);
+  } else {
+    let targetBench = team.findIndex((s, i) => i >= 6 && !s.species);
+    if (targetBench === -1) targetBench = 6;
+    const temp = team[idx];
+    team[idx] = team[targetBench];
+    team[targetBench] = temp;
+    loadSlotToEditor(idx);
+  }
+  persist();
+}
+
 function renderTeamBar() {
   const bar = document.getElementById('teamBar');
+  const bench = document.getElementById('benchBar');
   bar.innerHTML = '';
+  if (bench) bench.innerHTML = '';
+
   team.forEach((p, idx) => {
-    const card = document.createElement('div');
-    card.className = 'slot-card' + (idx === activeSlot ? ' active' : '');
-    card.onclick = () => loadSlotToEditor(idx);
-
-    const img = document.createElement('img');
-    img.src = getSpriteUrl(p.species);
-    img.onerror = () => { img.src = 'https://pokemonshowdown.com'; };
-
-    const nameDiv = document.createElement('div');
-    nameDiv.className = 'slot-name';
-    nameDiv.textContent = p.nickname || p.species;
-
-    const typesDiv = document.createElement('div');
-    typesDiv.className = 'slot-types';
-    typesDiv.textContent = p.type2 ? (p.type1 + ' / ' + p.type2) : p.type1;
-
-    card.append(img, nameDiv, typesDiv);
-    bar.appendChild(card);
+    if (idx < 6) {
+      bar.appendChild(createSlotCard(p, idx, false));
+    } else if (bench) {
+      bench.appendChild(createSlotCard(p, idx, true));
+    }
   });
 }
 
 function resetSlot() {
-  team[activeSlot] = defaultSlot('Pikachu', 'Electric', '', { hp: 35, atk: 55, def: 40, spa: 50, spd: 50, spe: 90 }, 'Static', 'Light Ball', ['Thunderbolt', 'Volt Tackle', 'Iron Tail', 'Quick Attack']);
+  team[activeSlot] = emptySlot();
   loadSlotToEditor(activeSlot);
   persist();
 }
 
 function persist() {
-  localStorage.setItem('customFusionTeamV2', JSON.stringify(team));
+  localStorage.setItem('customFusionTeamV3', JSON.stringify(team));
 }
 
 function copyShowdownTeam() {
@@ -291,18 +393,21 @@ function copyShowdownTeam() {
     Rock: 'Ro', Ghost: 'Gh', Dragon: 'Dr', Dark: 'Da', Steel: 'St', Fairy: 'Fa'
   };
   const toHex = n => Math.max(1, Math.min(255, n)).toString(16).padStart(2, '0');
-  const lines = team.map(p => {
+
+  const starters = team.slice(0, 6).filter(p => p.species && p.species.trim());
+  const lines = starters.map(p => {
     const tCode = (TYPE_SHORT[p.type1] || 'No') + (p.type2 ? (TYPE_SHORT[p.type2] || 'xx') : 'xx');
-    const hexStats = [p.stats.hp, p.stats.atk, p.stats.def, p.stats.spa, p.stats.spd, p.stats.spe].map(toHex).join('');
+    const hexStats = [p.stats.hp || 1, p.stats.atk || 1, p.stats.def || 1, p.stats.spa || 1, p.stats.spd || 1, p.stats.spe || 1].map(toHex).join('');
     const header = 'z' + tCode + hexStats + ' (' + p.species + ')' + (p.item ? ' @ ' + p.item : '');
     const out = [header];
     if (p.ability) out.push('Ability: ' + p.ability);
     if (p.level !== 100) out.push('Level: ' + p.level);
+    if (p.shiny) out.push('Shiny: Yes');
     if (p.tera) out.push('Tera Type: ' + p.tera);
-    const evs = p.evs || { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 };
+    const evs = p.evs || { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
     out.push('EVs: ' + evs.hp + ' HP / ' + evs.atk + ' Atk / ' + evs.def + ' Def / ' + evs.spa + ' SpA / ' + evs.spd + ' SpD / ' + evs.spe + ' Spe');
     if (p.nature && p.nature !== 'Hardy') out.push(p.nature + ' Nature');
-    p.moves.forEach(m => out.push('- ' + m));
+    p.moves.filter(Boolean).forEach(m => out.push('- ' + m));
     return out.join('\n');
   }).join('\n\n');
 
@@ -312,9 +417,8 @@ function copyShowdownTeam() {
     setTimeout(() => { toast.style.display = 'none'; }, 3000);
   });
 }
-init();
 
-// --- ROLETA THEN WE FIGHT (SORTEIO SEPARADO + FILTROS + SHINY + DESCRICAO ABILITY) ---
+// --- ROLETA THEN WE FIGHT (CARDS LARGOS + DESCRICAO ABILITY + SHINY + FILTROS) ---
 function ensureDexLoaded() {
   const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
   const sourceAbil = window.BattleAbilities || {};
@@ -326,11 +430,9 @@ function ensureDexLoaded() {
 
   if (!pokedexData || Object.keys(pokedexData).length === 0) {
     pokedexData = sourceDex;
-    if (typeof fillDatalist === 'function') {
-      fillDatalist('speciesList', Object.values(sourceDex).filter(p => p.num > 0).map(p => p.name));
-      if (Object.keys(sourceAbil).length) {
-        fillDatalist('abilitiesList', Object.values(sourceAbil).map(a => a.name));
-      }
+    fillDatalist('speciesList', Object.values(sourceDex).filter(p => p.num > 0).map(p => p.name));
+    if (Object.keys(sourceAbil).length) {
+      fillDatalist('abilitiesList', Object.values(sourceAbil).map(a => a.name));
     }
   }
   return { sourceDex, sourceAbil };
@@ -401,52 +503,38 @@ function rollDraftPokemon() {
 
   pokeListEl.innerHTML = pickedPokes.map(p => {
     const isShiny = shinyOdds >= 1 && Math.floor(Math.random() * shinyOdds) === 0;
-    const bst = (p.baseStats.hp || 0) + (p.baseStats.atk || 0) + (p.baseStats.def || 0) +
-                (p.baseStats.spa || 0) + (p.baseStats.spd || 0) + (p.baseStats.spe || 0);
-    const statBadge = statKey ? ` • ${statKey.toUpperCase()}: ${p.baseStats[statKey]}` : '';
-
-    let spriteUrl = getSpriteUrl(p.name);
-    if (isShiny) {
-      spriteUrl = spriteUrl.replace('/ani/', '/ani-shiny/').replace('/dex/', '/dex-shiny/');
-    }
-
-    const borderStyle = isShiny ? 'border:1px solid #facc15; box-shadow:0 0 8px rgba(250,204,21,0.35);' : 'border:1px solid #475569;';
-    const shinyBadge = isShiny ? ' ✨ <span style="color:#facc15; font-size:0.75rem;">(SHINY!)</span>' : '';
+    const s = p.baseStats;
+    const bst = (s.hp || 0) + (s.atk || 0) + (s.def || 0) + (s.spa || 0) + (s.spd || 0) + (s.spe || 0);
+    const nativeAbils = p.abilities ? Object.values(p.abilities).filter(Boolean).join(' / ') : '—';
+    const spriteUrl = getSpriteUrl(p.name, isShiny);
+    const shinyBadge = isShiny ? ' ✨ (SHINY!)' : '';
+    const safeName = p.name.replace(/'/g, "\\'");
 
     return `
-      <button type="button" onclick="applyDraftPokemon('${p.name.replace(/'/g, "\\'")}', ${isShiny})"
-        style="display:flex; align-items:center; gap:10px; background:#1e293b; color:#f8fafc; ${borderStyle} border-radius:6px; padding:6px 10px; cursor:pointer; text-align:left;">
-        <img src="${spriteUrl}" style="width:44px; height:34px; object-fit:contain;" onerror="this.src='${getSpriteUrl(p.name)}'" />
+      <button type="button" class="draft-poke-row ${isShiny ? 'shiny' : ''}" onclick="applyDraftPokemon('${safeName}', ${isShiny})">
+        <img src="${spriteUrl}" style="width:52px; height:44px; object-fit:contain;" onerror="this.src='${getSpriteUrl(p.name, false)}'" />
         <div>
-          <div style="font-weight:700; font-size:0.9rem;">${p.name}${shinyBadge}</div>
-          <div style="font-size:0.75rem; color:#94a3b8;">${p.types.join(' / ')} • BST: ${bst}${statBadge}</div>
+          <div style="font-weight:700; font-size:0.98rem;">${p.name}${shinyBadge}</div>
+          <div style="font-size:0.78rem; color:#38bdf8; margin-top:2px;">${p.types.join(' / ')}</div>
+        </div>
+        <div style="font-size:0.78rem; color:#cbd5e1;">
+          <span style="color:#94a3b8;">Habilidades originais:</span> <strong>${nativeAbils}</strong>
+        </div>
+        <div class="draft-stats-grid">
+          <div class="stat-pill"><span>HP</span><strong>${s.hp}</strong></div>
+          <div class="stat-pill"><span>Atk</span><strong>${s.atk}</strong></div>
+          <div class="stat-pill"><span>Def</span><strong>${s.def}</strong></div>
+          <div class="stat-pill"><span>SpA</span><strong>${s.spa}</strong></div>
+          <div class="stat-pill"><span>SpD</span><strong>${s.spd}</strong></div>
+          <div class="stat-pill"><span>Spe</span><strong>${s.spe}</strong></div>
+          <div class="stat-pill bst"><span>BST</span><strong>${bst}</strong></div>
         </div>
       </button>
     `;
   }).join('');
 
-  document.getElementById('draftResults').style.display = 'grid';
+  document.getElementById('draftResults').style.display = 'flex';
   document.getElementById('draftPokeBox').style.display = 'block';
-}
-function ensureDexLoaded() {
-  const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
-  const sourceAbil = window.BattleAbilities || {};
-
-  if (!Object.keys(sourceDex).length) {
-    alert('Aguarde 2 segundos para carregar a Pokédex e clique novamente!');
-    return null;
-  }
-
-  if (!pokedexData || Object.keys(pokedexData).length === 0) {
-    pokedexData = sourceDex;
-    if (typeof fillDatalist === 'function') {
-      fillDatalist('speciesList', Object.values(sourceDex).filter(p => p.num > 0).map(p => p.name));
-      if (Object.keys(sourceAbil).length) {
-        fillDatalist('abilitiesList', Object.values(sourceAbil).map(a => a.name));
-      }
-    }
-  }
-  return { sourceDex, sourceAbil };
 }
 
 function rollDraftAbilities() {
@@ -455,7 +543,7 @@ function rollDraftAbilities() {
 
   let validAbilities = Object.values(data.sourceAbil)
     .filter(a => a && a.name && a.name !== 'No Ability' && (a.num === undefined || a.num > 0))
-    .map(a => ({ name: a.name, desc: a.shortDesc || a.desc || '' }));
+    .map(a => ({ name: a.name, desc: a.shortDesc || a.desc || 'Sem descrição disponível.' }));
 
   if (!validAbilities.length) {
     const abSet = new Set();
@@ -468,15 +556,17 @@ function rollDraftAbilities() {
   const pickedAbilities = pickRandomUnique(validAbilities, 3);
   const abListEl = document.getElementById('draftAbilityList');
 
-  abListEl.innerHTML = pickedAbilities.map(ab => `
-    <button type="button" onclick="applyDraftAbility('${ab.name.replace(/'/g, "\\'")}')"
-      style="background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:9px 12px; cursor:pointer; text-align:left;">
-      <div style="font-weight:700; font-size:0.92rem; color:#38bdf8;">⚡ ${ab.name}</div>
-      ${ab.desc ? `<div style="font-size:0.76rem; color:#94a3b8; margin-top:3px; line-height:1.35;">${ab.desc}</div>` : ''}
-    </button>
-  `).join('');
+  abListEl.innerHTML = pickedAbilities.map(ab => {
+    const safeAb = ab.name.replace(/'/g, "\\'");
+    return `
+      <button type="button" class="draft-abil-row" onclick="applyDraftAbility('${safeAb}')">
+        <div style="font-weight:700; font-size:0.95rem; color:#38bdf8;">⚡ ${ab.name}</div>
+        ${ab.desc ? `<div style="font-size:0.8rem; color:#94a3b8; line-height:1.35;">${ab.desc}</div>` : ''}
+      </button>
+    `;
+  }).join('');
 
-  document.getElementById('draftResults').style.display = 'grid';
+  document.getElementById('draftResults').style.display = 'flex';
   document.getElementById('draftAbilityBox').style.display = 'block';
 }
 
@@ -494,30 +584,23 @@ function applyDraftPokemon(speciesName, isShiny = false) {
   const input = document.getElementById('speciesInput');
   if (input) {
     input.value = speciesName;
-    if (typeof onSpeciesChange === 'function') onSpeciesChange();
+    onSpeciesChange();
   }
-
+  team[activeSlot].shiny = isShiny;
   const shinyCheckbox = document.getElementById('shinyInput') || document.getElementById('isShiny');
-  if (shinyCheckbox) {
-    shinyCheckbox.checked = isShiny;
-    shinyCheckbox.dispatchEvent(new Event('change'));
-  }
-  if (typeof team !== 'undefined' && team[activeSlot]) {
-    team[activeSlot].shiny = isShiny;
-    if (typeof persist === 'function') persist();
-    if (typeof renderTeamBar === 'function') renderTeamBar();
-  }
+  if (shinyCheckbox) shinyCheckbox.checked = isShiny;
+
+  loadSlotToEditor(activeSlot);
+  persist();
 }
 
 function applyDraftAbility(abilityName) {
   const input = document.getElementById('abilityInput');
   if (input) input.value = abilityName;
-  if (typeof team !== 'undefined' && team[activeSlot]) {
-    team[activeSlot].ability = abilityName;
-    if (typeof persist === 'function') persist();
-    if (typeof renderTeamBar === 'function') renderTeamBar();
-  }
+  team[activeSlot].ability = abilityName;
+  updateAbilityDescription(abilityName);
+  persist();
+  renderTeamBar();
 }
 
-
-
+init();
