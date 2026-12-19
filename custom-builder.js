@@ -50,10 +50,9 @@ let team = savedTeam && savedTeam.length === 10 ? savedTeam : [
 async function init() {
   populateSelects();
   buildStatRows();
-  await loadShowdownData();
   renderTeamBar();
   loadSlotToEditor(0);
-  setTimeout(ensureDexLoaded, 1200);
+  await loadAllShowdownScripts();
 }
 
 function populateSelects() {
@@ -84,7 +83,6 @@ function populateSelects() {
     nat.appendChild(opt);
   });
 }
-
 function buildStatRows() {
   const container = document.getElementById('statsContainer');
   container.innerHTML = '';
@@ -103,6 +101,7 @@ function buildStatRows() {
     inp.max = 255;
     inp.value = 0;
     inp.oninput = () => onStatInput(s.key, inp.value);
+
     const barBg = document.createElement('div');
     barBg.className = 'stat-bar-bg';
     const barFill = document.createElement('div');
@@ -132,23 +131,46 @@ function fillDatalist(id, items) {
   });
 }
 
-async function loadShowdownData() {
-  try {
-    const base = 'https://play.' + 'pokemonshowdown.com' + '/data/';
-    const [dexRes, movesRes, itemsRes, abilRes] = await Promise.all([
-      fetch(base + 'pokedex.json').then(r => r.json()),
-      fetch(base + 'moves.json').then(r => r.json()),
-      fetch(base + 'items.json').then(r => r.json()),
-      fetch(base + 'abilities.json').then(r => r.json())
-    ]);
-    pokedexData = dexRes;
-    fillDatalist('speciesList', Object.values(dexRes).filter(p => p.num > 0).map(p => p.name));
-    fillDatalist('movesList', Object.values(movesRes).map(m => m.name));
-    fillDatalist('itemsList', Object.values(itemsRes).map(i => i.name));
-    fillDatalist('abilitiesList', Object.values(abilRes).map(a => a.name));
-  } catch (e) {}
+function injectDataScript(relativePath) {
+  return new Promise(resolve => {
+    window.exports = window;
+    const s = document.createElement('script');
+    s.src = 'https://play.' + 'pokemonshowdown.com' + '/data/' + relativePath;
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.head.appendChild(s);
+  });
 }
 
+async function loadAllShowdownScripts() {
+  const files = ['pokedex.js', 'abilities.js', 'moves.js', 'items.js', 'text/abilities.js', 'text/items.js'];
+  for (const f of files) {
+    await injectDataScript(f);
+  }
+
+  if (window.BattlePokedex) {
+    pokedexData = window.BattlePokedex;
+    const names = Object.values(window.BattlePokedex).filter(p => p && p.num > 0 && p.name).map(p => p.name).sort();
+    fillDatalist('speciesList', names);
+  }
+  if (window.BattleAbilities) {
+    const abNames = Object.values(window.BattleAbilities).filter(a => a && a.name && a.name !== 'No Ability').map(a => a.name).sort();
+    fillDatalist('abilitiesList', abNames);
+  }
+  if (window.BattleMovedex) {
+    const moveNames = Object.values(window.BattleMovedex).filter(m => m && m.name && !m.isNonstandard).map(m => m.name).sort();
+    fillDatalist('movesList', moveNames);
+  }
+  if (window.BattleItems) {
+    const itemNames = Object.values(window.BattleItems).filter(i => i && i.name).map(i => i.name).sort();
+    fillDatalist('itemsList', itemNames);
+  }
+
+  if (team[activeSlot]) {
+    updateAbilityDescription(team[activeSlot].ability);
+    updateItemDescription(team[activeSlot].item);
+  }
+}
 function onSpeciesChange() {
   const name = document.getElementById('speciesInput').value.trim();
   if (!name) {
@@ -201,6 +223,7 @@ function renderStats() {
     document.getElementById('stat_' + s.key).value = base;
     const evInput = document.getElementById('ev_' + s.key);
     if (evInput) evInput.value = ev;
+
     const pct = Math.min(100, Math.round((base / 200) * 100));
     const bar = document.getElementById('bar_' + s.key);
     bar.style.width = pct + '%';
@@ -236,20 +259,15 @@ function renderTypeBadges(typesArray) {
     .join('');
 }
 
-async function updateAbilityDescription(abilityName) {
+function updateAbilityDescription(abilityName) {
   const box = document.getElementById('abilityDescBox');
   if (!box) return;
-  if (!abilityName) {
-    box.style.display = 'none';
-    return;
-  }
-  await loadAbilityDescriptions();
+  if (!abilityName) { box.style.display = 'none'; return; }
   const key = abilityName.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const textMap = window.AbilitiesText || window.BattleAbilitiesText || {};
+  const textMap = window.BattleAbilitiesText || window.AbilitiesText || {};
   const abText = textMap[key] || {};
   const abData = (window.BattleAbilities && window.BattleAbilities[key]) || {};
   const desc = abText.shortDesc || abText.desc || abData.shortDesc || abData.desc || '';
-
   if (desc) {
     box.textContent = '⚡ ' + desc;
     box.style.display = 'block';
@@ -257,7 +275,22 @@ async function updateAbilityDescription(abilityName) {
     box.style.display = 'none';
   }
 }
-
+function updateItemDescription(itemName) {
+  const box = document.getElementById('itemDescBox');
+  if (!box) return;
+  if (!itemName) { box.style.display = 'none'; return; }
+  const key = itemName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const textMap = window.BattleItemsText || window.ItemsText || {};
+  const itemText = textMap[key] || {};
+  const itemData = (window.BattleItems && window.BattleItems[key]) || {};
+  const desc = itemText.shortDesc || itemText.desc || itemData.shortDesc || itemData.desc || '';
+  if (desc) {
+    box.textContent = '🎒 ' + desc;
+    box.style.display = 'block';
+  } else {
+    box.style.display = 'none';
+  }
+}
 
 function loadSlotToEditor(idx) {
   activeSlot = idx;
@@ -284,6 +317,7 @@ function loadSlotToEditor(idx) {
   spriteEl.onerror = () => { spriteEl.src = QUESTION_SPRITE; };
 
   updateAbilityDescription(p.ability);
+  updateItemDescription(p.item);
   renderStats();
   renderTeamBar();
 }
@@ -314,6 +348,7 @@ function saveCurrentSlot() {
   spriteEl.onerror = () => { spriteEl.src = QUESTION_SPRITE; };
 
   updateAbilityDescription(p.ability);
+  updateItemDescription(p.item);
   persist();
   renderTeamBar();
 }
@@ -326,6 +361,7 @@ function createSlotCard(p, idx, isBench) {
   const img = document.createElement('img');
   img.src = getSpriteUrl(p.species, p.shiny);
   img.onerror = () => { img.src = QUESTION_SPRITE; };
+
   const nameDiv = document.createElement('div');
   nameDiv.className = 'slot-name';
   if (!p.species) {
@@ -355,7 +391,6 @@ function createSlotCard(p, idx, isBench) {
   card.append(img, nameDiv, typesDiv, swapBtn);
   return card;
 }
-
 function swapBenchAndStarter(idx, isBench) {
   if (isBench) {
     const targetStarter = (activeSlot >= 0 && activeSlot < 6) ? activeSlot : 0;
@@ -434,8 +469,6 @@ function copyShowdownTeam() {
 function ensureDexLoaded() {
   const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
   const sourceAbil = window.BattleAbilities || {};
-  const sourceMoves = window.BattleMovedex || {};
-  const sourceItems = window.BattleItems || {};
 
   if (!Object.keys(sourceDex).length) {
     alert('Aguarde 2 segundos para carregar a Pokédex e clique novamente!');
@@ -444,39 +477,9 @@ function ensureDexLoaded() {
 
   if (!pokedexData || Object.keys(pokedexData).length === 0) {
     pokedexData = sourceDex;
-    fillDatalist('speciesList', Object.values(sourceDex).filter(p => p.num > 0).map(p => p.name));
   }
-  if (Object.keys(sourceAbil).length && !document.getElementById('abilitiesList')?.children.length) {
-    fillDatalist('abilitiesList', Object.values(sourceAbil).map(a => a.name));
-  }
-  if (Object.keys(sourceMoves).length && !document.getElementById('movesList')?.children.length) {
-    fillDatalist('movesList', Object.values(sourceMoves).map(m => m.name));
-  }
-  if (Object.keys(sourceItems).length && !document.getElementById('itemsList')?.children.length) {
-    fillDatalist('itemsList', Object.values(sourceItems).map(i => i.name));
-  }
-
   return { sourceDex, sourceAbil };
 }
-
-
-  const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
-  const sourceAbil = window.BattleAbilities || {};
-
-  if (!Object.keys(sourceDex).length) {
-    alert('Aguarde 2 segundos para carregar a Pokédex e clique novamente!');
-    return null;
-  }
-
-  if (!pokedexData || Object.keys(pokedexData).length === 0) {
-    pokedexData = sourceDex;
-    fillDatalist('speciesList', Object.values(sourceDex).filter(p => p.num > 0).map(p => p.name));
-    if (Object.keys(sourceAbil).length) {
-      fillDatalist('abilitiesList', Object.values(sourceAbil).map(a => a.name));
-    }
-  }
-  return { sourceDex, sourceAbil };
-
 function rollDraftPokemon() {
   const data = ensureDexLoaded();
   if (!data) return;
@@ -655,3 +658,5 @@ function applyDraftAbility(abilityName) {
 }
 
 init();
+
+
