@@ -14,7 +14,7 @@ const STAT_KEYS = [
 const QUESTION_SPRITE = 'https://play.' + 'pokemonshowdown.com' + '/sprites/gen5/0.png';
 
 let pokedexData = {};
-let activeSlot = 0; // 0..5 = Titulares | 6..9 = Reservas
+let activeSlot = 0;
 
 function emptySlot() {
   return {
@@ -102,7 +102,6 @@ function buildStatRows() {
     inp.max = 255;
     inp.value = 0;
     inp.oninput = () => onStatInput(s.key, inp.value);
-
     const barBg = document.createElement('div');
     barBg.className = 'stat-bar-bg';
     const barFill = document.createElement('div');
@@ -146,9 +145,7 @@ async function loadShowdownData() {
     fillDatalist('movesList', Object.values(movesRes).map(m => m.name));
     fillDatalist('itemsList', Object.values(itemsRes).map(i => i.name));
     fillDatalist('abilitiesList', Object.values(abilRes).map(a => a.name));
-  } catch (e) {
-    // Fallback preenchido por BattlePokedex/BattleAbilities via script
-  }
+  } catch (e) {}
 }
 
 function onSpeciesChange() {
@@ -203,7 +200,6 @@ function renderStats() {
     document.getElementById('stat_' + s.key).value = base;
     const evInput = document.getElementById('ev_' + s.key);
     if (evInput) evInput.value = ev;
-
     const pct = Math.min(100, Math.round((base / 200) * 100));
     const bar = document.getElementById('bar_' + s.key);
     bar.style.width = pct + '%';
@@ -232,6 +228,13 @@ function getSpriteUrl(speciesName, isShiny = false) {
   return 'https://play.' + 'pokemonshowdown.com' + '/sprites/' + folder + '/' + spriteId + '.png';
 }
 
+function renderTypeBadges(typesArray) {
+  return (typesArray || [])
+    .filter(Boolean)
+    .map(t => `<span class="type-badge type-${t}">${t}</span>`)
+    .join('');
+}
+
 function updateAbilityDescription(abilityName) {
   const box = document.getElementById('abilityDescBox');
   if (!box) return;
@@ -240,7 +243,8 @@ function updateAbilityDescription(abilityName) {
     return;
   }
   const key = abilityName.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const abText = (window.BattleAbilitiesText && window.BattleAbilitiesText[key]) || {};
+  const textMap = window.BattleAbilitiesText || window.AbilitiesText || {};
+  const abText = textMap[key] || {};
   const abData = (window.BattleAbilities && window.BattleAbilities[key]) || {};
   const desc = abText.shortDesc || abText.desc || abData.shortDesc || abData.desc || '';
 
@@ -251,7 +255,6 @@ function updateAbilityDescription(abilityName) {
     box.style.display = 'none';
   }
 }
-
 
 function loadSlotToEditor(idx) {
   activeSlot = idx;
@@ -265,10 +268,10 @@ function loadSlotToEditor(idx) {
   document.getElementById('natureSelect').value = p.nature || 'Hardy';
   document.getElementById('abilityInput').value = p.ability || '';
   document.getElementById('itemInput').value = p.item || '';
-  document.getElementById('move1').value = (p.moves && p.moves[0]) || '';
-  document.getElementById('move2').value = (p.moves && p.moves[1]) || '';
-  document.getElementById('move3').value = (p.moves && p.moves[2]) || '';
-  document.getElementById('move4').value = (p.moves && p.moves[3]) || '';
+  document.getElementById('move1').value = p.moves[0] || '';
+  document.getElementById('move2').value = p.moves[1] || '';
+  document.getElementById('move3').value = p.moves[2] || '';
+  document.getElementById('move4').value = p.moves[3] || '';
 
   const shinyCheckbox = document.getElementById('shinyInput') || document.getElementById('isShiny');
   if (shinyCheckbox) shinyCheckbox.checked = Boolean(p.shiny);
@@ -312,13 +315,6 @@ function saveCurrentSlot() {
   renderTeamBar();
 }
 
-function renderTypeBadges(typesArray) {
-  return (typesArray || [])
-    .filter(Boolean)
-    .map(t => `<span class="type-badge type-${t}">${t}</span>`)
-    .join('');
-}
-
 function createSlotCard(p, idx, isBench) {
   const card = document.createElement('div');
   card.className = 'slot-card' + (isBench ? ' bench' : '') + (idx === activeSlot ? ' active' : '');
@@ -327,7 +323,6 @@ function createSlotCard(p, idx, isBench) {
   const img = document.createElement('img');
   img.src = getSpriteUrl(p.species, p.shiny);
   img.onerror = () => { img.src = QUESTION_SPRITE; };
-
   const nameDiv = document.createElement('div');
   nameDiv.className = 'slot-name';
   if (!p.species) {
@@ -339,7 +334,11 @@ function createSlotCard(p, idx, isBench) {
 
   const typesDiv = document.createElement('div');
   typesDiv.className = 'slot-types';
-  typesDiv.textContent = !p.species ? 'Não sorteado' : (p.type2 ? (p.type1 + ' / ' + p.type2) : p.type1);
+  if (!p.species) {
+    typesDiv.textContent = 'Não sorteado';
+  } else {
+    typesDiv.innerHTML = renderTypeBadges([p.type1, p.type2]);
+  }
 
   const swapBtn = document.createElement('button');
   swapBtn.type = 'button';
@@ -429,7 +428,6 @@ function copyShowdownTeam() {
   });
 }
 
-// --- ROLETA THEN WE FIGHT (CARDS LARGOS + DESCRICAO ABILITY + SHINY + FILTROS) ---
 function ensureDexLoaded() {
   const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
   const sourceAbil = window.BattleAbilities || {};
@@ -448,7 +446,6 @@ function ensureDexLoaded() {
   }
   return { sourceDex, sourceAbil };
 }
-
 function rollDraftPokemon() {
   const data = ensureDexLoaded();
   if (!data) return;
@@ -518,15 +515,14 @@ function rollDraftPokemon() {
     const bst = (s.hp || 0) + (s.atk || 0) + (s.def || 0) + (s.spa || 0) + (s.spd || 0) + (s.spe || 0);
     const nativeAbils = p.abilities ? Object.values(p.abilities).filter(Boolean).join(' / ') : '—';
     const spriteUrl = getSpriteUrl(p.name, isShiny);
-    const shinyBadge = isShiny ? ' ✨ (SHINY!)' : '';
-    const safeName = p.name.replace(/'/g, "\\'");
+    const shinyBadge = isShiny ? ' ✨ <span style="color:#facc15; font-size:0.78rem;">(SHINY!)</span>' : '';
 
     return `
-      <button type="button" class="draft-poke-row ${isShiny ? 'shiny' : ''}" onclick="applyDraftPokemon('${safeName}', ${isShiny})">
+      <button type="button" class="draft-poke-row ${isShiny ? 'shiny' : ''}" onclick="applyDraftPokemon('${p.name.replace(/'/g, "\\'")}', ${isShiny})">
         <img src="${spriteUrl}" style="width:52px; height:44px; object-fit:contain;" onerror="this.src='${getSpriteUrl(p.name, false)}'" />
         <div>
           <div style="font-weight:700; font-size:0.98rem;">${p.name}${shinyBadge}</div>
-          <div style="font-size:0.78rem; color:#38bdf8; margin-top:2px;">${p.types.join(' / ')}</div>
+          <div style="margin-top:4px;">${renderTypeBadges(p.types)}</div>
         </div>
         <div style="font-size:0.78rem; color:#cbd5e1;">
           <span style="color:#94a3b8;">Habilidades originais:</span> <strong>${nativeAbils}</strong>
@@ -544,7 +540,9 @@ function rollDraftPokemon() {
     `;
   }).join('');
 
-  document.getElementById('draftResults').style.display = 'flex';
+  const resultsBox = document.getElementById('draftResults');
+  resultsBox.style.display = 'flex';
+  resultsBox.style.flexDirection = 'column';
   document.getElementById('draftPokeBox').style.display = 'block';
 }
 
@@ -552,7 +550,7 @@ function rollDraftAbilities() {
   const data = ensureDexLoaded();
   if (!data) return;
 
-  const textMap = window.BattleAbilitiesText || {};
+  const textMap = window.BattleAbilitiesText || window.AbilitiesText || {};
 
   let validAbilities = Object.entries(data.sourceAbil)
     .filter(([key, a]) => a && a.name && a.name !== 'No Ability' && (a.num === undefined || a.num > 0))
@@ -582,14 +580,15 @@ function rollDraftAbilities() {
   abListEl.innerHTML = pickedAbilities.map(ab => `
     <button type="button" class="draft-abil-row" onclick="applyDraftAbility('${ab.name.replace(/'/g, "\\'")}')">
       <div style="font-weight:700; font-size:1rem; color:#38bdf8;">⚡ ${ab.name}</div>
-      ${ab.desc ? `<div style="font-size:0.84rem; color:#cbd5e1; line-height:1.45; max-width:900px;">${ab.desc}</div>` : ''}
+      <div style="font-size:0.84rem; color:#cbd5e1; line-height:1.45; max-width:900px;">${ab.desc}</div>
     </button>
   `).join('');
 
-  document.getElementById('draftResults').style.display = 'flex';
+  const resultsBox = document.getElementById('draftResults');
+  resultsBox.style.display = 'flex';
+  resultsBox.style.flexDirection = 'column';
   document.getElementById('draftAbilityBox').style.display = 'block';
 }
-
 
 function pickRandomUnique(arr, count) {
   const copy = [...arr];

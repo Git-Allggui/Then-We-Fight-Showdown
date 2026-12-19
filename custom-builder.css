@@ -22,10 +22,9 @@ header {
 }
 header h1 { margin: 0; font-size: 1.5rem; color: var(--accent); }
 
-/* Roleta Draft */
 .draft-box {
   background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-  padding: 18px 20px; margin-bottom: 20px;
+  padding: 18px 20px; margin-bottom: 20px; width: 100%; overflow: hidden;
 }
 .draft-header {
   display: flex; justify-content: space-between; align-items: center;
@@ -44,17 +43,17 @@ header h1 { margin: 0; font-size: 1.5rem; color: var(--accent); }
 .filter-group label { margin: 0; white-space: nowrap; }
 .filter-group select, .filter-group input { width: auto; padding: 5px 9px; font-size: 0.88rem; }
 
-.draft-stack { display: flex; flex-direction: column; gap: 14px; }
+.draft-stack { display: flex; flex-direction: column; gap: 14px; width: 100%; }
 .draft-section {
-  background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+  padding: 14px; width: 100%;
 }
 .draft-section-title {
   font-size: 0.8rem; color: var(--muted); font-weight: 700; letter-spacing: 0.5px;
   margin-bottom: 10px; text-transform: uppercase;
 }
-.draft-list { display: flex; flex-direction: column; gap: 8px; }
+.draft-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 
-/* Card Largo de Pokemon Sorteado */
 .draft-poke-row {
   display: grid; grid-template-columns: 56px 210px 1fr auto; align-items: center; gap: 14px;
   width: 100%; background: var(--panel); color: var(--text); border: 1px solid #475569;
@@ -64,7 +63,7 @@ header h1 { margin: 0; font-size: 1.5rem; color: var(--accent); }
 .draft-poke-row.shiny { border-color: #facc15; box-shadow: 0 0 10px rgba(250, 204, 21, 0.25); }
 @media (max-width: 980px) {
   .draft-poke-row { grid-template-columns: 52px 1fr; }
-  .draft-stats-grid { grid-column: 1 / -1; }
+  .draft-stats-grid { grid-column: 1 / -1; justify-content: flex-start; }
 }
 
 .draft-stats-grid {
@@ -79,7 +78,6 @@ header h1 { margin: 0; font-size: 1.5rem; color: var(--accent); }
 .stat-pill.bst { border-color: var(--accent); }
 .stat-pill.bst strong { color: var(--accent); }
 
-/* Card Largo de Habilidade Sorteada */
 .draft-abil-row {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; gap: 6px; width: 100%; min-height: 82px;
@@ -88,7 +86,33 @@ header h1 { margin: 0; font-size: 1.5rem; color: var(--accent); }
 }
 .draft-abil-row:hover { border-color: var(--accent); background: #26354d; }
 
-/* Barras de Time Titular e Reserva */
+/* Etiquetas de Tipo (Cores Oficiais Bulbapedia) */
+.type-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 5px;
+  font-size: 0.72rem; font-weight: 700; color: #fff;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  margin: 0 2px;
+}
+.type-Normal   { background: #9FA19F; }
+.type-Fire     { background: #E62829; }
+.type-Water    { background: #2980EF; }
+.type-Electric { background: #FAC000; color: #0f172a; text-shadow: none; }
+.type-Grass    { background: #3FA129; }
+.type-Ice      { background: #3DCEF3; color: #0f172a; text-shadow: none; }
+.type-Fighting { background: #FF8000; }
+.type-Poison   { background: #9141CB; }
+.type-Ground   { background: #915121; }
+.type-Flying   { background: #81B9EF; color: #0f172a; text-shadow: none; }
+.type-Psychic  { background: #EF4179; }
+.type-Bug      { background: #91A119; }
+.type-Rock     { background: #AFA981; }
+.type-Ghost    { background: #704170; }
+.type-Dragon   { background: #5060E1; }
+.type-Dark     { background: #624D4E; }
+.type-Steel    { background: #60A1B8; }
+.type-Fairy    { background: #EF70EF; }
+
 .section-bar-header {
   display: flex; justify-content: space-between; align-items: center;
   margin-bottom: 8px; font-size: 0.85rem; font-weight: 700; color: var(--muted);
@@ -110,14 +134,13 @@ header h1 { margin: 0; font-size: 1.5rem; color: var(--accent); }
 .slot-card.active { border-color: var(--accent); border-style: solid; background: #1e3a5f; }
 .slot-card img { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
 .slot-card .slot-name { font-weight: 600; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.slot-card .slot-types { font-size: 0.75rem; color: var(--muted); margin-top: 3px; }
+.slot-card .slot-types { font-size: 0.75rem; color: var(--muted); margin-top: 4px; min-height: 20px; }
 .swap-btn {
   margin-top: 6px; padding: 4px 8px; font-size: 0.72rem; border-radius: 5px;
   background: #334155; color: #f8fafc; width: 100%;
 }
 .swap-btn:hover { background: var(--accent); color: #0f172a; }
 
-/* Editor Principal */
 .editor-grid { display: grid; grid-template-columns: 360px 1fr; gap: 20px; }
 @media (max-width: 960px) { .editor-grid { grid-template-columns: 1fr; } }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
@@ -163,30 +186,3 @@ button {
   padding: 14px 22px; border-radius: 8px; font-weight: 700; display: none;
   box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 999;
 }
-
-/* Etiquetas de Tipo (Cores Oficiais Bulbapedia) */
-.type-badge {
-  display: inline-block; padding: 2px 8px; border-radius: 5px;
-  font-size: 0.72rem; font-weight: 700; color: #fff;
-  text-transform: uppercase; letter-spacing: 0.4px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  margin-right: 4px;
-}
-.type-Normal   { background: #9FA19F; }
-.type-Fire     { background: #E62829; }
-.type-Water    { background: #2980EF; }
-.type-Electric { background: #FAC000; color: #0f172a; text-shadow: none; }
-.type-Grass    { background: #3FA129; }
-.type-Ice      { background: #3DCEF3; color: #0f172a; text-shadow: none; }
-.type-Fighting { background: #FF8000; }
-.type-Poison   { background: #9141CB; }
-.type-Ground   { background: #915121; }
-.type-Flying   { background: #81B9EF; color: #0f172a; text-shadow: none; }
-.type-Psychic  { background: #EF4179; }
-.type-Bug      { background: #91A119; }
-.type-Rock     { background: #AFA981; }
-.type-Ghost    { background: #704170; }
-.type-Dragon   { background: #5060E1; }
-.type-Dark     { background: #624D4E; }
-.type-Steel    { background: #60A1B8; }
-.type-Fairy    { background: #EF70EF; }
