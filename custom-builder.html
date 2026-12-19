@@ -9,34 +9,83 @@
 <body>
 <div class="container">
   <header>
-    <h1>⚡ Custom Fusion & Stat Teambuilder</h1>
-    <button class="btn-success" onclick="copyShowdownTeam()">📋 Copiar Time para o Showdown</button>
-  </header>
-  <div class="draft-box" style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:16px; margin-bottom:18px;">
+    
+//ROLL INICIO
+      <div class="draft-box" style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:16px; margin-bottom:18px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-      <strong style="color:#38bdf8; font-size:1.05rem;">🎲 Roleta Then We Fight (Draft do Slot Atual)</strong>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <label style="font-size:0.85rem; color:#cbd5e1; display:flex; align-items:center; gap:5px; cursor:pointer;">
-          <input type="checkbox" id="draftOnlyFinal" checked /> Apenas evoluções finais / lendários
-        </label>
-        <button type="button" onclick="rollDraftOptions()" style="background:#f59e0b; color:#0f172a; border:none; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer;">
-          🎲 Sortear 3 Pokémon + 3 Habilidades
+      <strong style="color:#38bdf8; font-size:1.05rem;">🎲 Roleta Then We Fight (Draft Independente)</strong>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" onclick="rollDraftPokemon()" style="background:#f59e0b; color:#0f172a; border:none; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer;">
+          🐾 Sortear 3 Pokémon
+        </button>
+        <button type="button" onclick="rollDraftAbilities()" style="background:#38bdf8; color:#0f172a; border:none; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer;">
+          ⚡ Sortear 3 Habilidades
         </button>
       </div>
     </div>
 
+    <!-- Filtros de Pokémon -->
+    <div style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:12px; margin-bottom:12px; display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:0.85rem; color:#cbd5e1;">
+        <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+          <input type="checkbox" id="fltNormal" checked /> Pokémon Normais
+        </label>
+        <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+          <input type="checkbox" id="fltLegend" checked /> Lendários / Míticos / UB / Paradox
+        </label>
+        <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+          <input type="checkbox" id="fltMega" checked /> Mega Evoluções
+        </label>
+        <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+          <input type="checkbox" id="fltFinalOnly" checked /> Apenas evoluções finais
+        </label>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; font-size:0.85rem; color:#cbd5e1;">
+        <div>
+          <label>Tipagem: </label>
+          <select id="fltType" style="background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:4px 8px;">
+            <option value="">Qualquer Tipo</option>
+            <option value="Normal">Normal</option><option value="Fire">Fire</option><option value="Water">Water</option>
+            <option value="Electric">Electric</option><option value="Grass">Grass</option><option value="Ice">Ice</option>
+            <option value="Fighting">Fighting</option><option value="Poison">Poison</option><option value="Ground">Ground</option>
+            <option value="Flying">Flying</option><option value="Psychic">Psychic</option><option value="Bug">Bug</option>
+            <option value="Rock">Rock</option><option value="Ghost">Ghost</option><option value="Dragon">Dragon</option>
+            <option value="Dark">Dark</option><option value="Steel">Steel</option><option value="Fairy">Fairy</option>
+          </select>
+        </div>
+
+        <div>
+          <label>BST Mínimo: </label>
+          <input type="number" id="fltMinBst" value="0" min="0" max="1200" step="10" style="width:70px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:4px 8px;" />
+        </div>
+
+        <div>
+          <label>Status Mínimo: </label>
+          <select id="fltStatKey" style="background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:4px 8px;">
+            <option value="">Nenhum</option>
+            <option value="hp">HP</option><option value="atk">Atk</option><option value="def">Def</option>
+            <option value="spa">SpA</option><option value="spd">SpD</option><option value="spe">Spe</option>
+          </select>
+          <input type="number" id="fltStatVal" value="0" min="0" max="255" style="width:65px; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:4px 8px;" />
+        </div>
+      </div>
+    </div>
+
     <div id="draftResults" style="display:none; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
-      <div style="background:#0f172a; padding:12px; border-radius:8px; border:1px solid #334155;">
+      <div id="draftPokeBox" style="display:none; background:#0f172a; padding:12px; border-radius:8px; border:1px solid #334155;">
         <div style="font-size:0.8rem; color:#94a3b8; margin-bottom:8px; font-weight:600;">ESCOLHA 1 POKÉMON (Clique para aplicar):</div>
         <div id="draftPokeList" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
-      <div style="background:#0f172a; padding:12px; border-radius:8px; border:1px solid #334155;">
+      <div id="draftAbilityBox" style="display:none; background:#0f172a; padding:12px; border-radius:8px; border:1px solid #334155;">
         <div style="font-size:0.8rem; color:#94a3b8; margin-bottom:8px; font-weight:600;">ESCOLHA 1 HABILIDADE (Clique para aplicar):</div>
         <div id="draftAbilityList" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
     </div>
   </div>
 
+
+  //ROLL FIM
   <div class="team-bar" id="teamBar"></div>
 
   <div class="editor-grid">
