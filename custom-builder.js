@@ -235,19 +235,23 @@ function getSpriteUrl(speciesName, isShiny = false) {
 function updateAbilityDescription(abilityName) {
   const box = document.getElementById('abilityDescBox');
   if (!box) return;
-  if (!abilityName || !window.BattleAbilities) {
+  if (!abilityName) {
     box.style.display = 'none';
     return;
   }
   const key = abilityName.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const ab = window.BattleAbilities[key];
-  if (ab && (ab.shortDesc || ab.desc)) {
-    box.textContent = '⚡ ' + (ab.shortDesc || ab.desc);
+  const abText = (window.BattleAbilitiesText && window.BattleAbilitiesText[key]) || {};
+  const abData = (window.BattleAbilities && window.BattleAbilities[key]) || {};
+  const desc = abText.shortDesc || abText.desc || abData.shortDesc || abData.desc || '';
+
+  if (desc) {
+    box.textContent = '⚡ ' + desc;
     box.style.display = 'block';
   } else {
     box.style.display = 'none';
   }
 }
+
 
 function loadSlotToEditor(idx) {
   activeSlot = idx;
@@ -541,34 +545,44 @@ function rollDraftAbilities() {
   const data = ensureDexLoaded();
   if (!data) return;
 
-  let validAbilities = Object.values(data.sourceAbil)
-    .filter(a => a && a.name && a.name !== 'No Ability' && (a.num === undefined || a.num > 0))
-    .map(a => ({ name: a.name, desc: a.shortDesc || a.desc || 'Sem descrição disponível.' }));
+  const textMap = window.BattleAbilitiesText || {};
+
+  let validAbilities = Object.entries(data.sourceAbil)
+    .filter(([key, a]) => a && a.name && a.name !== 'No Ability' && (a.num === undefined || a.num > 0))
+    .map(([key, a]) => {
+      const txt = textMap[key] || {};
+      return {
+        name: a.name,
+        desc: txt.shortDesc || txt.desc || a.shortDesc || a.desc || 'Sem descrição disponível.'
+      };
+    });
 
   if (!validAbilities.length) {
     const abSet = new Set();
     Object.values(data.sourceDex).forEach(p => {
       if (p.abilities) Object.values(p.abilities).forEach(ab => { if (ab && ab !== 'No Ability') abSet.add(ab); });
     });
-    validAbilities = Array.from(abSet).map(name => ({ name, desc: '' }));
+    validAbilities = Array.from(abSet).map(name => {
+      const key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const txt = textMap[key] || {};
+      return { name, desc: txt.shortDesc || txt.desc || '' };
+    });
   }
 
   const pickedAbilities = pickRandomUnique(validAbilities, 3);
   const abListEl = document.getElementById('draftAbilityList');
 
-  abListEl.innerHTML = pickedAbilities.map(ab => {
-    const safeAb = ab.name.replace(/'/g, "\\'");
-    return `
-      <button type="button" class="draft-abil-row" onclick="applyDraftAbility('${safeAb}')">
-        <div style="font-weight:700; font-size:0.95rem; color:#38bdf8;">⚡ ${ab.name}</div>
-        ${ab.desc ? `<div style="font-size:0.8rem; color:#94a3b8; line-height:1.35;">${ab.desc}</div>` : ''}
-      </button>
-    `;
-  }).join('');
+  abListEl.innerHTML = pickedAbilities.map(ab => `
+    <button type="button" class="draft-abil-row" onclick="applyDraftAbility('${ab.name.replace(/'/g, "\\'")}')">
+      <div style="font-weight:700; font-size:1rem; color:#38bdf8;">⚡ ${ab.name}</div>
+      ${ab.desc ? `<div style="font-size:0.84rem; color:#cbd5e1; line-height:1.45; max-width:900px;">${ab.desc}</div>` : ''}
+    </button>
+  `).join('');
 
   document.getElementById('draftResults').style.display = 'flex';
   document.getElementById('draftAbilityBox').style.display = 'block';
 }
+
 
 function pickRandomUnique(arr, count) {
   const copy = [...arr];
