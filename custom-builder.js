@@ -419,3 +419,58 @@ function rollDraftPokemon() {
   document.getElementById('draftPokeBox').style.display = 'block';
 }
 
+function rollDraftAbilities() {
+  const data = ensureDexLoaded();
+  if (!data) return;
+
+  let validAbilities = Object.values(data.sourceAbil).map(a => a.name).filter(n => n && n !== 'No Ability');
+  if (!validAbilities.length) {
+    const abSet = new Set();
+    Object.values(data.sourceDex).forEach(p => {
+      if (p.abilities) Object.values(p.abilities).forEach(ab => { if (ab && ab !== 'No Ability') abSet.add(ab); });
+    });
+    validAbilities = Array.from(abSet);
+  }
+
+  const pickedAbilities = pickRandomUnique(validAbilities, 3);
+  const abListEl = document.getElementById('draftAbilityList');
+
+  abListEl.innerHTML = pickedAbilities.map(abName => `
+    <button type="button" onclick="applyDraftAbility('${abName.replace(/'/g, "\\'")}')"
+      style="background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:10px 12px; cursor:pointer; text-align:left;">
+      <div style="font-weight:700; font-size:0.92rem; color:#38bdf8;">⚡ ${abName}</div>
+    </button>
+  `).join('');
+
+  document.getElementById('draftResults').style.display = 'grid';
+  document.getElementById('draftAbilityBox').style.display = 'block';
+}
+
+function pickRandomUnique(arr, count) {
+  const copy = [...arr];
+  const result = [];
+  for (let i = 0; i < count && copy.length > 0; i++) {
+    const idx = Math.floor(Math.random() * copy.length);
+    result.push(copy.splice(idx, 1)[0]);
+  }
+  return result;
+}
+
+function applyDraftPokemon(speciesName) {
+  const input = document.getElementById('speciesInput');
+  if (input) {
+    input.value = speciesName;
+    if (typeof onSpeciesChange === 'function') onSpeciesChange();
+  }
+}
+
+function applyDraftAbility(abilityName) {
+  const input = document.getElementById('abilityInput');
+  if (input) input.value = abilityName;
+  if (typeof team !== 'undefined' && team[activeSlot]) {
+    team[activeSlot].ability = abilityName;
+    if (typeof persist === 'function') persist();
+    if (typeof renderTeamBar === 'function') renderTeamBar();
+  }
+}
+
