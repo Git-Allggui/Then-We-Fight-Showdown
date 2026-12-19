@@ -127,21 +127,23 @@
           </div>
         </div>
 
-        <div class="row-3 form-group">
+        <div class="row-2 form-group">
           <div>
             <label>Nível</label>
-            <input type="number" id="levelInput" value="100" min="1" max="100" oninput="renderStats(); saveCurrentSlot();" />
+            <input type="number" id="levelInput" value="50" min="1" max="100" oninput="renderStats(); saveCurrentSlot();" />
+
           </div>
           <div>
             <label>Tera Type</label>
             <select id="teraSelect" onchange="saveCurrentSlot()"></select>
           </div>
-          <div>
-            <label>Natureza</label>
-            <select id="natureSelect" onchange="renderStats(); saveCurrentSlot();"></select>
-          </div>
         </div>
-      </div>
+
+        <div class="form-group">
+          <label>Natureza</label>
+          <select id="natureSelect" onchange="renderStats(); saveCurrentSlot();"></select>
+        </div>
+
 
       <div class="card">
         <h2>Status Base, EVs, Habilidade, Item & Golpes</h2>
@@ -159,18 +161,18 @@
           </div>
         </div>
 
-        <div class="row-2 form-group" style="margin-top:14px;">
-          <div>
-            <label>Habilidade (Qualquer uma)</label>
-            <input id="abilityInput" list="abilitiesList" placeholder="Ex: Huge Power" oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
-            <div id="abilityDescBox" class="ability-desc-box" style="display:none;"></div>
-          </div>
-          <div>
-            <label>Item Segurado</label>
-            <input id="itemInput" list="itemsList" placeholder="Ex: Leftovers" oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
-            <div id="itemDescBox" class="ability-desc-box" style="display:none;"></div>
-          </div>
+        <div class="long-select-box" style="margin-top:16px;">
+          <label style="text-align:center; color:#38bdf8; font-size:0.9rem;">⚡ Habilidade (Qualquer uma)</label>
+          <input id="abilityInput" class="long-centered-input" list="abilitiesList" placeholder="Digite ou selecione a habilidade..." oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
+          <div id="abilityDescBox" class="long-desc-box" style="display:none;"></div>
         </div>
+
+        <div class="long-select-box" style="margin-top:12px;">
+          <label style="text-align:center; color:#f59e0b; font-size:0.9rem;">🎒 Item Segurado</label>
+          <input id="itemInput" class="long-centered-input" list="itemsList" placeholder="Digite ou selecione o item..." oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
+          <div id="itemDescBox" class="long-desc-box" style="display:none;"></div>
+        </div>
+
 
         <div class="form-group">
           <label>Golpes (4 slots livres)</label>

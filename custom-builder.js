@@ -18,7 +18,7 @@ let activeSlot = 0;
 
 function emptySlot() {
   return {
-    species: '', nickname: '', type1: 'Normal', type2: '', level: 100, tera: 'Normal', nature: 'Hardy',
+    species: '', nickname: '', type1: 'Normal', type2: '', level: 50, tera: 'Normal', nature: 'Hardy',
     shiny: false,
     stats: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
     evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
@@ -28,13 +28,14 @@ function emptySlot() {
 
 function defaultSlot(species, type1, type2, stats, ability, item, moves) {
   return {
-    species, nickname: '', type1, type2, level: 100, tera: type1, nature: 'Hardy',
+    species, nickname: '', type1, type2, level: 50, tera: type1, nature: 'Hardy',
     shiny: false,
     stats: { ...stats },
-    evs: { hp: 84, atk: 84, def: 84, spa: 84, spd: 84, spe: 84 },
+    evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
     ability, item, moves: [...moves]
   };
 }
+
 
 let savedTeam = JSON.parse(localStorage.getItem('customFusionTeamV3'));
 let team = savedTeam && savedTeam.length === 10 ? savedTeam : [
@@ -66,14 +67,25 @@ function populateSelects() {
   noneOpt.textContent = '(Nenhum)';
   t2.appendChild(noneOpt);
 
+    const TYPE_EMOJIS = {
+    Normal: '⚪', Fire: '🔥', Water: '💧', Electric: '⚡', Grass: '🌿', Ice: '❄️',
+    Fighting: '🥊', Poison: '☠️', Ground: '🏜️', Flying: '🌪️', Psychic: '🔮', Bug: '🐞',
+    Rock: '🪨', Ghost: '👻', Dragon: '🐉', Dark: '🌑', Steel: '⚙️', Fairy: '✨'
+  };
+
   TYPES.forEach(t => {
-    [t1, t2, tera].forEach(sel => {
+    [t1, t2].forEach(sel => {
       const opt = document.createElement('option');
       opt.value = t;
       opt.textContent = t;
       sel.appendChild(opt);
     });
+    const teraOpt = document.createElement('option');
+    teraOpt.value = t;
+    teraOpt.textContent = (TYPE_EMOJIS[t] || '') + ' ' + t;
+    tera.appendChild(teraOpt);
   });
+
 
   Object.entries(NATURES).forEach(([name, [up, down]]) => {
     const suffix = up ? ' (+' + up.toUpperCase() + ', -' + down.toUpperCase() + ')' : ' (Neutra)';
@@ -211,7 +223,7 @@ function onEvInput(key, val) {
 
 function renderStats() {
   const p = team[activeSlot];
-  const lvl = Math.max(1, Math.min(100, parseInt(document.getElementById('levelInput').value, 10) || 100));
+  const lvl = Math.max(1, Math.min(100, parseInt(document.getElementById('levelInput').value, 10) || 50));
   const natName = document.getElementById('natureSelect').value || 'Hardy';
   p.level = lvl;
   p.nature = natName;
@@ -308,7 +320,7 @@ function loadSlotToEditor(idx) {
   document.getElementById('nicknameInput').value = p.nickname || '';
   document.getElementById('type1Select').value = p.type1 || 'Normal';
   document.getElementById('type2Select').value = p.type2 || '';
-  document.getElementById('levelInput').value = p.level || 100;
+  document.getElementById('levelInput').value = p.level || 50;
   document.getElementById('teraSelect').value = p.tera || 'Normal';
   document.getElementById('natureSelect').value = p.nature || 'Hardy';
   document.getElementById('abilityInput').value = p.ability || '';
@@ -337,7 +349,7 @@ function saveCurrentSlot() {
   p.nickname = document.getElementById('nicknameInput').value.trim();
   p.type1 = document.getElementById('type1Select').value;
   p.type2 = document.getElementById('type2Select').value;
-  p.level = parseInt(document.getElementById('levelInput').value, 10) || 100;
+  p.level = parseInt(document.getElementById('levelInput').value, 10) || 50;
   p.tera = document.getElementById('teraSelect').value;
   p.nature = document.getElementById('natureSelect').value;
   p.ability = document.getElementById('abilityInput').value.trim();

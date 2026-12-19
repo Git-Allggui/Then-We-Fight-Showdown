@@ -186,3 +186,17 @@ button {
   padding: 14px 22px; border-radius: 8px; font-weight: 700; display: none;
   box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 999;
 }
+
+/* Caixas Longas de Habilidade e Item no Editor */
+.long-select-box {
+  background: var(--bg); border: 1px solid #475569; border-radius: 10px;
+  padding: 12px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.long-centered-input {
+  text-align: center; font-weight: 700; font-size: 1rem;
+  background: var(--panel); border: 1px solid var(--border); padding: 10px 14px;
+}
+.long-desc-box {
+  text-align: center; font-size: 0.85rem; color: #cbd5e1;
+  line-height: 1.45; max-width: 820px; padding-top: 2px;
+}
