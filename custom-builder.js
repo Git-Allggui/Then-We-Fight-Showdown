@@ -582,9 +582,12 @@ function rollDraftPokemon() {
   document.getElementById('draftPokeBox').style.display = 'block';
 }
 
+  function rollDraftAbilities() {
+  const data = ensureDexLoaded();
+  if (!data) return;
+
   const textMap = (window.BattleText && window.BattleText.abilities) ? window.BattleText.abilities : (window.BattleText || {});
 
-  const textMap = window.BattleText || {};
 
   let validAbilities = Object.entries(data.sourceAbil)
     .filter(([key, a]) => a && a.name && a.name !== 'No Ability' && (a.num === undefined || a.num > 0))
