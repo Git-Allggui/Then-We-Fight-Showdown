@@ -340,23 +340,33 @@ function rollDraftPokemon() {
   const data = ensureDexLoaded();
   if (!data) return;
 
-  const allowNormal = document.getElementById('fltNormal').checked;
-  const allowLegend = document.getElementById('fltLegend').checked;
-  const allowMega = document.getElementById('fltMega').checked;
-  const finalOnly = document.getElementById('fltFinalOnly').checked;
-  const reqType = document.getElementById('fltType').value;
-  const minBst = parseInt(document.getElementById('fltMinBst').value, 10) || 0;
-  const statKey = document.getElementById('fltStatKey').value;
-  const minStatVal = parseInt(document.getElementById('fltStatVal').value, 10) || 0;
+  const allowNormal = document.getElementById('fltNormal')?.checked ?? true;
+  const allowLegend = document.getElementById('fltLegend')?.checked ?? true;
+  const allowMega = document.getElementById('fltMega')?.checked ?? true;
+  const finalOnly = document.getElementById('fltFinalOnly')?.checked ?? true;
+  const reqType = document.getElementById('fltType')?.value || '';
+  const minBst = parseInt(document.getElementById('fltMinBst')?.value, 10) || 0;
+  const maxBstRaw = parseInt(document.getElementById('fltMaxBst')?.value, 10);
+  const maxBst = isNaN(maxBstRaw) ? 1200 : maxBstRaw;
+  const statKey = document.getElementById('fltStatKey')?.value || '';
+  const minStatVal = parseInt(document.getElementById('fltStatVal')?.value, 10) || 0;
 
   const legendTags = ['Restricted Legendary', 'Sub-Legendary', 'Mythical', 'Ultra Beast', 'Paradox'];
 
   const validPokes = Object.values(data.sourceDex).filter(p => {
-    if (!p.name || p.num <= 0) return false;
-    if (p.forme && ['Cosplay', 'Starter', 'Totem', 'Gmax'].some(tag => p.forme.includes(tag))) return false;
+    if (!p || !p.name || typeof p.num !== 'number' || p.num <= 0 || !p.baseStats) return false;
+    if (p.forme && ['Cosplay', 'Starter', 'Totem', 'Gmax', 'Primal'].some(tag => p.forme.includes(tag))) return false;
 
-    const isMega = Boolean(p.forme && p.forme.startsWith('Mega'));
-    const isLegend = Boolean(p.tags && p.tags.some(t => legendTags.includes(t)));
+    const isMega = Boolean(
+      (p.forme && (p.forme === 'Mega' || p.forme === 'Mega-X' || p.forme === 'Mega-Y' || p.forme.startsWith('Mega'))) ||
+      (p.name && (p.name.includes('-Mega') || p.name.includes(' Mega')))
+    );
+
+    const isLegend = Boolean(
+      Array.isArray(p.tags) && p.tags.some(t => legendTags.includes(t))
+    );
+
+    // Qualquer Pokemon que nao seja Mega nem Lendario/Mitico/UB/Paradox e tratado como Normal
     const isNormal = !isMega && !isLegend;
 
     // Filtro de categoria
@@ -365,14 +375,15 @@ function rollDraftPokemon() {
     if (isNormal && !allowNormal) return false;
 
     // Apenas evolucoes finais (Megas ja sao finais)
-    if (finalOnly && !isMega && p.evos && p.evos.length > 0) return false;
+    if (finalOnly && !isMega && Array.isArray(p.evos) && p.evos.length > 0) return false;
 
     // Filtro de tipagem
-    if (reqType && (!p.types || !p.types.includes(reqType))) return false;
+    if (reqType && (!Array.isArray(p.types) || !p.types.includes(reqType))) return false;
 
-    // Filtro de BST minimo
-    const bst = Object.values(p.baseStats).reduce((a, b) => a + b, 0);
-    if (bst < minBst) return false;
+    // Filtro de BST minimo e maximo
+    const bst = (p.baseStats.hp || 0) + (p.baseStats.atk || 0) + (p.baseStats.def || 0) +
+                (p.baseStats.spa || 0) + (p.baseStats.spd || 0) + (p.baseStats.spe || 0);
+    if (bst < minBst || bst > maxBst) return false;
 
     // Filtro de status especifico minimo
     if (statKey && (p.baseStats[statKey] || 0) < minStatVal) return false;
@@ -389,7 +400,8 @@ function rollDraftPokemon() {
   const pokeListEl = document.getElementById('draftPokeList');
 
   pokeListEl.innerHTML = pickedPokes.map(p => {
-    const bst = Object.values(p.baseStats).reduce((a, b) => a + b, 0);
+    const bst = (p.baseStats.hp || 0) + (p.baseStats.atk || 0) + (p.baseStats.def || 0) +
+                (p.baseStats.spa || 0) + (p.baseStats.spd || 0) + (p.baseStats.spe || 0);
     const statBadge = statKey ? ` • ${statKey.toUpperCase()}: ${p.baseStats[statKey]}` : '';
     return `
       <button type="button" onclick="applyDraftPokemon('${p.name.replace(/'/g, "\\'")}')"
@@ -405,60 +417,5 @@ function rollDraftPokemon() {
 
   document.getElementById('draftResults').style.display = 'grid';
   document.getElementById('draftPokeBox').style.display = 'block';
-}
-
-function rollDraftAbilities() {
-  const data = ensureDexLoaded();
-  if (!data) return;
-
-  let validAbilities = Object.values(data.sourceAbil).map(a => a.name).filter(n => n && n !== 'No Ability');
-  if (!validAbilities.length) {
-    const abSet = new Set();
-    Object.values(data.sourceDex).forEach(p => {
-      if (p.abilities) Object.values(p.abilities).forEach(ab => { if (ab && ab !== 'No Ability') abSet.add(ab); });
-    });
-    validAbilities = Array.from(abSet);
-  }
-
-  const pickedAbilities = pickRandomUnique(validAbilities, 3);
-  const abListEl = document.getElementById('draftAbilityList');
-
-  abListEl.innerHTML = pickedAbilities.map(abName => `
-    <button type="button" onclick="applyDraftAbility('${abName.replace(/'/g, "\\'")}')"
-      style="background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:10px 12px; cursor:pointer; text-align:left;">
-      <div style="font-weight:700; font-size:0.92rem; color:#38bdf8;">⚡ ${abName}</div>
-    </button>
-  `).join('');
-
-  document.getElementById('draftResults').style.display = 'grid';
-  document.getElementById('draftAbilityBox').style.display = 'block';
-}
-
-function pickRandomUnique(arr, count) {
-  const copy = [...arr];
-  const result = [];
-  for (let i = 0; i < count && copy.length > 0; i++) {
-    const idx = Math.floor(Math.random() * copy.length);
-    result.push(copy.splice(idx, 1)[0]);
-  }
-  return result;
-}
-
-function applyDraftPokemon(speciesName) {
-  const input = document.getElementById('speciesInput');
-  if (input) {
-    input.value = speciesName;
-    if (typeof onSpeciesChange === 'function') onSpeciesChange();
-  }
-}
-
-function applyDraftAbility(abilityName) {
-  const input = document.getElementById('abilityInput');
-  if (input) input.value = abilityName;
-  if (typeof team !== 'undefined' && team[activeSlot]) {
-    team[activeSlot].ability = abilityName;
-    if (typeof persist === 'function') persist();
-    if (typeof renderTeamBar === 'function') renderTeamBar();
-  }
 }
 
