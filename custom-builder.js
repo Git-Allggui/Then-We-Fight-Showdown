@@ -312,6 +312,13 @@ function saveCurrentSlot() {
   renderTeamBar();
 }
 
+function renderTypeBadges(typesArray) {
+  return (typesArray || [])
+    .filter(Boolean)
+    .map(t => `<span class="type-badge type-${t}">${t}</span>`)
+    .join('');
+}
+
 function createSlotCard(p, idx, isBench) {
   const card = document.createElement('div');
   card.className = 'slot-card' + (isBench ? ' bench' : '') + (idx === activeSlot ? ' active' : '');
