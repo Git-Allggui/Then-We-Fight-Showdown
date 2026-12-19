@@ -314,6 +314,28 @@ function copyShowdownTeam() {
 }
 init();
 
+// --- ROLETA THEN WE FIGHT (SORTEIO SEPARADO + FILTROS + SHINY + DESCRICAO ABILITY) ---
+function ensureDexLoaded() {
+  const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
+  const sourceAbil = window.BattleAbilities || {};
+
+  if (!Object.keys(sourceDex).length) {
+    alert('Aguarde 2 segundos para carregar a Pokédex e clique novamente!');
+    return null;
+  }
+
+  if (!pokedexData || Object.keys(pokedexData).length === 0) {
+    pokedexData = sourceDex;
+    if (typeof fillDatalist === 'function') {
+      fillDatalist('speciesList', Object.values(sourceDex).filter(p => p.num > 0).map(p => p.name));
+      if (Object.keys(sourceAbil).length) {
+        fillDatalist('abilitiesList', Object.values(sourceAbil).map(a => a.name));
+      }
+    }
+  }
+  return { sourceDex, sourceAbil };
+}
+
 function rollDraftPokemon() {
   const data = ensureDexLoaded();
   if (!data) return;
@@ -411,22 +433,26 @@ function rollDraftAbilities() {
   const data = ensureDexLoaded();
   if (!data) return;
 
-  let validAbilities = Object.values(data.sourceAbil).map(a => a.name).filter(n => n && n !== 'No Ability');
+  let validAbilities = Object.values(data.sourceAbil)
+    .filter(a => a && a.name && a.name !== 'No Ability' && (a.num === undefined || a.num > 0))
+    .map(a => ({ name: a.name, desc: a.shortDesc || a.desc || '' }));
+
   if (!validAbilities.length) {
     const abSet = new Set();
     Object.values(data.sourceDex).forEach(p => {
       if (p.abilities) Object.values(p.abilities).forEach(ab => { if (ab && ab !== 'No Ability') abSet.add(ab); });
     });
-    validAbilities = Array.from(abSet);
+    validAbilities = Array.from(abSet).map(name => ({ name, desc: '' }));
   }
 
   const pickedAbilities = pickRandomUnique(validAbilities, 3);
   const abListEl = document.getElementById('draftAbilityList');
 
-  abListEl.innerHTML = pickedAbilities.map(abName => `
-    <button type="button" onclick="applyDraftAbility('${abName.replace(/'/g, "\\'")}')"
-      style="background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:10px 12px; cursor:pointer; text-align:left;">
-      <div style="font-weight:700; font-size:0.92rem; color:#38bdf8;">⚡ ${abName}</div>
+  abListEl.innerHTML = pickedAbilities.map(ab => `
+    <button type="button" onclick="applyDraftAbility('${ab.name.replace(/'/g, "\\'")}')"
+      style="background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:6px; padding:9px 12px; cursor:pointer; text-align:left;">
+      <div style="font-weight:700; font-size:0.92rem; color:#38bdf8;">⚡ ${ab.name}</div>
+      ${ab.desc ? `<div style="font-size:0.76rem; color:#94a3b8; margin-top:3px; line-height:1.35;">${ab.desc}</div>` : ''}
     </button>
   `).join('');
 
@@ -472,5 +498,6 @@ function applyDraftAbility(abilityName) {
     if (typeof renderTeamBar === 'function') renderTeamBar();
   }
 }
+
 
 
