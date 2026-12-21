@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Custom Teambuilder — Then We Fight</title>
-  <link rel="stylesheet" href="custom-builder.css?v=6" />
+  <link rel="stylesheet" href="custom-builder.css?v=7" />
 </head>
 <body>
   <div class="container">
@@ -20,11 +20,19 @@
     </header>
 
     <div class="draft-box">
+      <div class="draft-session-bar">
+        <span>🎲 Rolls na Sessão: <strong id="sessionRollCount">0</strong></span>
+        <span>🚫 Bloqueados: <strong id="sessionBlockedCount">0</strong></span>
+        <button type="button" id="resetSessionBtn" onclick="resetDraftSession()">🔄 Nova Sessão</button>
+      </div>
       <div class="draft-header">
         <strong style="color:#38bdf8; font-size:1.1rem;">🎲 Roleta Then We Fight (Draft Independente)</strong>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button type="button" class="btn-gold" onclick="rollDraftPokemon()">🐾 Sortear 3 Pokémon</button>
-          <button type="button" class="btn-primary" onclick="rollDraftAbilities()">⚡ Sortear 3 Habilidades</button>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <label class="draft-qty">Qtd:
+            <input type="number" id="draftRollCount" value="3" min="1" max="10" oninput="updateDraftRollLabels()" />
+          </label>
+          <button type="button" class="btn-gold" id="rollPokeBtn" onclick="rollDraftPokemon()">🐾 Sortear 3 Pokémon</button>
+          <button type="button" class="btn-primary" id="rollAbilBtn" onclick="rollDraftAbilities()">⚡ Sortear 3 Habilidades</button>
         </div>
       </div>
 
@@ -170,7 +178,7 @@
         <div class="long-select-box" style="margin-top:12px;">
           <label style="text-align:center; color:#f59e0b; font-size:0.9rem;">🎒 Item Segurado</label>
           <div style="display:flex; align-items:center; justify-content:center; gap:10px; width:100%;">
-            <img id="itemSprite" src="" alt="" style="width:32px; height:32px; object-fit:contain; image-rendering:pixelated; display:none;" />
+            <span id="itemSprite" style="width:24px; height:24px; display:none; flex-shrink:0; image-rendering:pixelated; transform:scale(1.4);"></span>
             <input id="itemInput" class="long-centered-input" list="itemsList" placeholder="Digite ou selecione o item..." oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
           </div>
           <div id="itemDescBox" class="long-desc-box" style="display:none;"></div>
@@ -205,6 +213,6 @@
 
   <script src="descriptions.js"></script>
 
-  <script src="custom-builder.js?v=6"></script>
+  <script src="custom-builder.js?v=7"></script>
 </body>
 </html>

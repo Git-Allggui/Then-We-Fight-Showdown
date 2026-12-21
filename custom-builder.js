@@ -15,6 +15,9 @@ const QUESTION_SPRITE = 'https://play.' + 'pokemonshowdown.com' + '/sprites/gen5
 
 let pokedexData = {};
 let activeSlot = 0;
+let currentDraftPokes = [];
+let currentDraftAbilities = [];
+let draftSession = { rollCount: 0, blockedPokeKeys: [], blockedAbilityKeys: [] };
 
 function emptySlot() {
   return {
@@ -49,6 +52,8 @@ let team = savedTeam && savedTeam.length === 10 ? savedTeam : [
 ];
 
 async function init() {
+  loadDraftSession();
+  updateDraftRollLabels();
   populateSelects();
   buildStatRows();
   renderTeamBar();
@@ -309,9 +314,18 @@ function updateItemDescription(itemName) {
   const key = itemName.toLowerCase().replace(/[^a-z0-9]/g, '');
 
   if (spriteEl) {
-    spriteEl.src = 'https://play.' + 'pokemonshowdown.com' + '/sprites/itemicons/' + key + '.png';
-    spriteEl.style.display = 'block';
-    spriteEl.onerror = () => { spriteEl.style.display = 'none'; };
+    const item = window.BattleItems && window.BattleItems[key];
+    const spritenum = item && item.spritenum;
+    if (typeof spritenum === 'number') {
+      const x = -(spritenum % 16) * 24;
+      const y = -Math.floor(spritenum / 16) * 24;
+      spriteEl.style.backgroundImage = 'url("https://play.pokemonshowdown.com/sprites/itemicons-sheet.png")';
+      spriteEl.style.backgroundRepeat = 'no-repeat';
+      spriteEl.style.backgroundPosition = x + 'px ' + y + 'px';
+      spriteEl.style.display = 'inline-block';
+    } else {
+      spriteEl.style.display = 'none';
+    }
   }
 
   if (!box) return;
@@ -502,6 +516,145 @@ function copyShowdownTeam() {
   });
 }
 
+function dexId(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function findDexEntry(sourceDex, name) {
+  if (!name || !sourceDex) return null;
+  const id = dexId(name);
+  if (sourceDex[id]) return sourceDex[id];
+  for (const entry of Object.values(sourceDex)) {
+    if (entry && entry.name && dexId(entry.name) === id) return entry;
+  }
+  return null;
+}
+
+const REGIONAL_FORMS = ['alola', 'galar', 'hisui', 'paldea'];
+
+function regionalSuffix(mon) {
+  if (!mon) return '';
+  const forme = String(mon.forme || '').toLowerCase();
+  const byForme = REGIONAL_FORMS.find(region => forme === region || forme.startsWith(region + '-'));
+  if (byForme) return byForme;
+  const name = String(mon.name || '').toLowerCase();
+  return REGIONAL_FORMS.find(region => name.endsWith('-' + region) || name.includes('-' + region + '-')) || '';
+}
+
+function getEvolutionRootKey(p, sourceDex) {
+  if (!p) return '';
+  const chain = [];
+  const seen = new Set();
+  let current = p;
+  while (current && current.name && !seen.has(current.name)) {
+    seen.add(current.name);
+    chain.push(current);
+    if (current.prevo) {
+      const prev = findDexEntry(sourceDex, current.prevo);
+      if (!prev) break;
+      current = prev;
+      continue;
+    }
+    const regional = chain.some(regionalSuffix);
+    if (!regional && current.baseSpecies && dexId(current.baseSpecies) !== dexId(current.name)) {
+      const base = findDexEntry(sourceDex, current.baseSpecies);
+      if (!base) break;
+      current = base;
+      continue;
+    }
+    break;
+  }
+  const region = chain.map(regionalSuffix).find(Boolean) || '';
+  const root = chain[chain.length - 1] || p;
+  const baseName = root.baseSpecies || root.name || '';
+  return dexId(baseName) + region;
+}
+
+function abilityDraftKey(name) {
+  return dexId(name);
+}
+
+function loadDraftSession() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('twfDraftSessionV1') || 'null');
+    if (raw && typeof raw === 'object') {
+      draftSession = {
+        rollCount: Number(raw.rollCount) || 0,
+        blockedPokeKeys: Array.isArray(raw.blockedPokeKeys) ? raw.blockedPokeKeys.filter(Boolean) : [],
+        blockedAbilityKeys: Array.isArray(raw.blockedAbilityKeys) ? raw.blockedAbilityKeys.filter(Boolean) : []
+      };
+    }
+  } catch (e) {
+    draftSession = { rollCount: 0, blockedPokeKeys: [], blockedAbilityKeys: [] };
+  }
+  updateSessionIndicators();
+}
+
+function saveDraftSession() {
+  localStorage.setItem('twfDraftSessionV1', JSON.stringify({
+    rollCount: draftSession.rollCount,
+    blockedPokeKeys: draftSession.blockedPokeKeys,
+    blockedAbilityKeys: draftSession.blockedAbilityKeys
+  }));
+  updateSessionIndicators();
+}
+
+function updateSessionIndicators() {
+  const rolls = document.getElementById('sessionRollCount');
+  const blocked = document.getElementById('sessionBlockedCount');
+  if (rolls) rolls.textContent = String(draftSession.rollCount || 0);
+  const total = (draftSession.blockedPokeKeys || []).length + (draftSession.blockedAbilityKeys || []).length;
+  if (blocked) blocked.textContent = String(total);
+}
+
+function resetDraftSession() {
+  if (!confirm('Deseja iniciar uma nova sessão? Isso zerará o contador de rolls e liberará todos os Pokémon e Habilidades já sorteados.')) return;
+  draftSession = { rollCount: 0, blockedPokeKeys: [], blockedAbilityKeys: [] };
+  saveDraftSession();
+}
+
+function getDraftRollCount() {
+  const n = parseInt(document.getElementById('draftRollCount')?.value, 10);
+  if (!Number.isFinite(n)) return 3;
+  return Math.min(10, Math.max(1, n));
+}
+
+function updateDraftRollLabels() {
+  const n = getDraftRollCount();
+  const pokeBtn = document.getElementById('rollPokeBtn');
+  const abilBtn = document.getElementById('rollAbilBtn');
+  if (pokeBtn) pokeBtn.textContent = '🐾 Sortear ' + n + ' Pokémon';
+  if (abilBtn) abilBtn.textContent = '⚡ Sortear ' + n + ' Habilidades';
+}
+
+function rememberBlocked(list, key) {
+  if (key && !list.includes(key)) list.push(key);
+}
+
+function pickAvoidingKeys(items, count, keyFn, blockedKeys) {
+  const blocked = new Set(blockedKeys.filter(Boolean));
+  const copy = items.filter(item => {
+    const key = keyFn(item);
+    return key && !blocked.has(key);
+  });
+  const result = [];
+  while (result.length < count && copy.length) {
+    const idx = Math.floor(Math.random() * copy.length);
+    const chosen = copy.splice(idx, 1)[0];
+    const key = keyFn(chosen);
+    blocked.add(key);
+    for (let i = copy.length - 1; i >= 0; i--) {
+      if (keyFn(copy[i]) === key) copy.splice(i, 1);
+    }
+    result.push(chosen);
+  }
+  return result;
+}
+
+function jsAttr(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
 function ensureDexLoaded() {
   const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
   const sourceAbil = window.BattleAbilities || {};
@@ -516,10 +669,7 @@ function ensureDexLoaded() {
   }
   return { sourceDex, sourceAbil };
 }
-function rollDraftPokemon() {
-  const data = ensureDexLoaded();
-  if (!data) return;
-
+function collectValidPokemon(data) {
   const allowNormal = document.getElementById('fltNormal')?.checked ?? true;
   const allowLegend = document.getElementById('fltLegend')?.checked ?? true;
   const allowMega = document.getElementById('fltMega')?.checked ?? true;
@@ -530,11 +680,9 @@ function rollDraftPokemon() {
   const maxBst = isNaN(maxBstRaw) ? 1200 : maxBstRaw;
   const statKey = document.getElementById('fltStatKey')?.value || '';
   const minStatVal = parseInt(document.getElementById('fltStatVal')?.value, 10) || 0;
-  const shinyOdds = parseInt(document.getElementById('fltShinyOdds')?.value, 10) || 0;
-
   const legendTags = ['Restricted Legendary', 'Sub-Legendary', 'Mythical', 'Ultra Beast', 'Paradox'];
 
-  const validPokes = Object.values(data.sourceDex).filter(p => {
+  return Object.values(data.sourceDex).filter(p => {
     if (!p || !p.name || typeof p.num !== 'number' || p.num <= 0 || !p.baseStats) return false;
     if (p.forme && ['Cosplay', 'Starter', 'Totem', 'Gmax'].some(tag => p.forme.includes(tag))) return false;
 
@@ -543,7 +691,7 @@ function rollDraftPokemon() {
       (p.name && (p.name.includes('-Mega') || p.name.includes(' Mega')))
     );
 
-    const baseEntry = p.baseSpecies ? data.sourceDex[p.baseSpecies.toLowerCase().replace(/[^a-z0-9]/g, '')] : null;
+    const baseEntry = p.baseSpecies ? data.sourceDex[dexId(p.baseSpecies)] : null;
     const ownTags = Array.isArray(p.tags) ? p.tags : [];
     const baseTags = (baseEntry && Array.isArray(baseEntry.tags)) ? baseEntry.tags : [];
     const allTags = [...ownTags, ...baseTags];
@@ -570,25 +718,29 @@ function rollDraftPokemon() {
 
     return true;
   });
+}
 
-  if (!validPokes.length) {
-    alert('Nenhum Pokémon encontrado com essa combinação de filtros! Tente afrouxar algum valor.');
-    return;
-  }
+function makeDraftPokeEntry(p) {
+  const shinyOdds = parseInt(document.getElementById('fltShinyOdds')?.value, 10) || 0;
+  return { pokemon: p, isShiny: shinyOdds >= 1 && Math.floor(Math.random() * shinyOdds) === 0 };
+}
 
-  const pickedPokes = pickRandomUnique(validPokes, 3);
+function renderDraftPokemonList() {
   const pokeListEl = document.getElementById('draftPokeList');
-
-  pokeListEl.innerHTML = pickedPokes.map(p => {
-    const isShiny = shinyOdds >= 1 && Math.floor(Math.random() * shinyOdds) === 0;
+  if (!pokeListEl) return;
+  pokeListEl.innerHTML = currentDraftPokes.map((entry, index) => {
+    const p = entry.pokemon;
+    const isShiny = entry.isShiny;
     const s = p.baseStats;
     const bst = (s.hp || 0) + (s.atk || 0) + (s.def || 0) + (s.spa || 0) + (s.spd || 0) + (s.spe || 0);
     const nativeAbils = p.abilities ? Object.values(p.abilities).filter(Boolean).join(' / ') : '—';
     const spriteUrl = getSpriteUrl(p.name, isShiny);
     const shinyBadge = isShiny ? ' ✨ <span style="color:#facc15; font-size:0.78rem;">(SHINY!)</span>' : '';
+    const safeName = jsAttr(p.name);
 
     return `
-      <button type="button" class="draft-poke-row ${isShiny ? 'shiny' : ''}" onclick="applyDraftPokemon('${p.name.replace(/'/g, "\\'")}', ${isShiny})">
+      <div class="draft-poke-row ${isShiny ? 'shiny' : ''}" onclick="applyDraftPokemon('${safeName}', ${isShiny})">
+        <button type="button" class="reroll-card-btn" title="Rerodar apenas este" onclick="event.stopPropagation(); rerollSinglePokemon(${index})">🔄</button>
         <img src="${spriteUrl}" style="width:88px; height:76px; object-fit:contain;" onerror="this.src='${getSpriteUrl(p.name, false)}'" />
         <div>
           <div style="font-weight:700; font-size:0.98rem;">${p.name}${shinyBadge}</div>
@@ -606,20 +758,74 @@ function rollDraftPokemon() {
           <div class="stat-pill"><span>Spe</span><strong>${s.spe}</strong></div>
           <div class="stat-pill bst"><span>BST</span><strong>${bst}</strong></div>
         </div>
-      </button>
+      </div>
     `;
   }).join('');
+}
 
+function showDraftResults(which) {
   const resultsBox = document.getElementById('draftResults');
   resultsBox.style.display = 'flex';
   resultsBox.style.flexDirection = 'column';
-  document.getElementById('draftPokeBox').style.display = 'block';
+  document.getElementById(which).style.display = 'block';
 }
 
-  function rollDraftAbilities() {
+function rollDraftPokemon() {
   const data = ensureDexLoaded();
   if (!data) return;
 
+  const validPokes = collectValidPokemon(data);
+  if (!validPokes.length) {
+    alert('Nenhum Pokémon encontrado com essa combinação de filtros! Tente afrouxar algum valor.');
+    return;
+  }
+
+  const pickedPokes = pickAvoidingKeys(
+    validPokes,
+    getDraftRollCount(),
+    p => getEvolutionRootKey(p, data.sourceDex),
+    draftSession.blockedPokeKeys
+  );
+  if (!pickedPokes.length) {
+    alert('Todos os Pokémon que passam nos filtros já foram bloqueados nesta sessão.');
+    return;
+  }
+
+  pickedPokes.forEach(p => rememberBlocked(draftSession.blockedPokeKeys, getEvolutionRootKey(p, data.sourceDex)));
+  currentDraftPokes = pickedPokes.map(makeDraftPokeEntry);
+  draftSession.rollCount += 1;
+  saveDraftSession();
+  renderDraftPokemonList();
+  showDraftResults('draftPokeBox');
+}
+
+function rerollSinglePokemon(index) {
+  const data = ensureDexLoaded();
+  if (!data || !currentDraftPokes[index]) return;
+
+  const validPokes = collectValidPokemon(data);
+  const onScreen = currentDraftPokes
+    .filter((_, i) => i !== index)
+    .map(entry => getEvolutionRootKey(entry.pokemon, data.sourceDex));
+  const picked = pickAvoidingKeys(
+    validPokes,
+    1,
+    p => getEvolutionRootKey(p, data.sourceDex),
+    [...draftSession.blockedPokeKeys, ...onScreen]
+  );
+  if (!picked.length) {
+    alert('Não há outro Pokémon disponível para rerolar com os filtros e bloqueios atuais.');
+    return;
+  }
+
+  currentDraftPokes[index] = makeDraftPokeEntry(picked[0]);
+  rememberBlocked(draftSession.blockedPokeKeys, getEvolutionRootKey(picked[0], data.sourceDex));
+  draftSession.rollCount += 1;
+  saveDraftSession();
+  renderDraftPokemonList();
+}
+
+function collectValidAbilities(data) {
   const abilText = window.AbilitiesText || {};
   const battleText = window.BattleText || {};
 
@@ -629,13 +835,10 @@ function rollDraftPokemon() {
       const txt = abilText[key] || battleText[key] || {};
       return {
         name: a.name,
+        key: abilityDraftKey(a.name || key),
         desc: getBestDesc(txt) || 'Sem descrição disponível.'
       };
     });
-
-
-
-
 
   if (!validAbilities.length) {
     const abSet = new Set();
@@ -643,26 +846,79 @@ function rollDraftPokemon() {
       if (p.abilities) Object.values(p.abilities).forEach(ab => { if (ab && ab !== 'No Ability') abSet.add(ab); });
     });
     validAbilities = Array.from(abSet).map(name => {
-      const key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const txt = textMap[key] || {};
-      return { name, desc: txt.shortDesc || txt.desc || '' };
+      const key = abilityDraftKey(name);
+      const txt = (window.AbilitiesText && window.AbilitiesText[key]) || {};
+      return { name, key, desc: getBestDesc(txt) || '' };
     });
   }
+  return validAbilities;
+}
 
-  const pickedAbilities = pickRandomUnique(validAbilities, 3);
+function renderDraftAbilityList() {
   const abListEl = document.getElementById('draftAbilityList');
-
-  abListEl.innerHTML = pickedAbilities.map(ab => `
-    <button type="button" class="draft-abil-row" onclick="applyDraftAbility('${ab.name.replace(/'/g, "\\'")}')">
+  if (!abListEl) return;
+  abListEl.innerHTML = currentDraftAbilities.map((ab, index) => `
+    <div class="draft-abil-row" onclick="applyDraftAbility('${jsAttr(ab.name)}')">
+      <button type="button" class="reroll-card-btn" title="Rerodar apenas este" onclick="event.stopPropagation(); rerollSingleAbility(${index})">🔄</button>
       <div style="font-weight:700; font-size:1rem; color:#38bdf8;">⚡ ${ab.name}</div>
       <div style="font-size:0.84rem; color:#cbd5e1; line-height:1.45; max-width:900px;">${ab.desc}</div>
-    </button>
+    </div>
   `).join('');
+}
 
-  const resultsBox = document.getElementById('draftResults');
-  resultsBox.style.display = 'flex';
-  resultsBox.style.flexDirection = 'column';
-  document.getElementById('draftAbilityBox').style.display = 'block';
+function rollDraftAbilities() {
+  const data = ensureDexLoaded();
+  if (!data) return;
+
+  const validAbilities = collectValidAbilities(data);
+  if (!validAbilities.length) {
+    alert('Nenhuma habilidade encontrada.');
+    return;
+  }
+
+  const pickedAbilities = pickAvoidingKeys(
+    validAbilities,
+    getDraftRollCount(),
+    ab => ab.key || abilityDraftKey(ab.name),
+    draftSession.blockedAbilityKeys
+  );
+  if (!pickedAbilities.length) {
+    alert('Todas as habilidades disponíveis já foram bloqueadas nesta sessão.');
+    return;
+  }
+
+  pickedAbilities.forEach(ab => rememberBlocked(draftSession.blockedAbilityKeys, ab.key || abilityDraftKey(ab.name)));
+  currentDraftAbilities = pickedAbilities;
+  draftSession.rollCount += 1;
+  saveDraftSession();
+  renderDraftAbilityList();
+  showDraftResults('draftAbilityBox');
+}
+
+function rerollSingleAbility(index) {
+  const data = ensureDexLoaded();
+  if (!data || !currentDraftAbilities[index]) return;
+
+  const validAbilities = collectValidAbilities(data);
+  const onScreen = currentDraftAbilities
+    .filter((_, i) => i !== index)
+    .map(ab => ab.key || abilityDraftKey(ab.name));
+  const picked = pickAvoidingKeys(
+    validAbilities,
+    1,
+    ab => ab.key || abilityDraftKey(ab.name),
+    [...draftSession.blockedAbilityKeys, ...onScreen]
+  );
+  if (!picked.length) {
+    alert('Não há outra habilidade disponível para rerolar com os bloqueios atuais.');
+    return;
+  }
+
+  currentDraftAbilities[index] = picked[0];
+  rememberBlocked(draftSession.blockedAbilityKeys, picked[0].key || abilityDraftKey(picked[0].name));
+  draftSession.rollCount += 1;
+  saveDraftSession();
+  renderDraftAbilityList();
 }
 
 function pickRandomUnique(arr, count) {
