@@ -25,6 +25,53 @@ let activeSlot = 0;
 let currentDraftPokes = [];
 let currentDraftAbilities = [];
 let draftSession = { rollCount: 0, blockedPokeKeys: [], blockedAbilityKeys: [] };
+let selectedGen = 'all';
+let appliedFilters = defaultAdvancedFilters();
+let draftFilters = defaultAdvancedFilters();
+let advancedModalOpen = false;
+let blockListTab = 'poke';
+
+function defaultAdvancedFilters() {
+  return {
+    minBst: 0,
+    maxBst: 1200,
+    statKey: '',
+    statVal: 0,
+    allowGmax: false,
+    allowLegendary: true,
+    allowMythical: true,
+    allowUltraBeast: true,
+    allowParadox: true,
+    statCompares: [],
+    statSums: []
+  };
+}
+
+function defaultStatSumRule() {
+  return { slots: ['none', 'none', 'none', 'none', 'none'], op: '>=', value: '' };
+}
+
+function cloneStatSumRule(rule) {
+  const slots = Array.isArray(rule && rule.slots) ? rule.slots.slice(0, 5) : [];
+  while (slots.length < 5) slots.push('none');
+  return {
+    slots: slots.map(slot => (STAT_KEYS.some(s => s.key === slot) ? slot : 'none')),
+    op: COMPARE_OPS.includes(rule && rule.op) ? rule.op : '>=',
+    value: rule && rule.value !== undefined && rule.value !== null ? String(rule.value) : ''
+  };
+}
+
+function cloneAdvancedFilters(src) {
+  const base = defaultAdvancedFilters();
+  const from = src || {};
+  return {
+    ...base,
+    ...from,
+    allowGmax: Boolean(from.allowGmax),
+    statCompares: Array.isArray(from.statCompares) ? from.statCompares.map(rule => ({ ...rule })) : [],
+    statSums: Array.isArray(from.statSums) ? from.statSums.map(cloneStatSumRule) : []
+  };
+}
 
 function emptySlot() {
   return {
@@ -98,19 +145,7 @@ function writeUiFlag(key, on) {
 function updateStickyOffsets() {
   const nav = document.getElementById('pageNav');
   const height = nav ? Math.ceil(nav.getBoundingClientRect().height) : 48;
-  document.documentElement.style.setProperty('--nav-h', height + 'px');
-}
-
-function applyNavCollapsed(collapsed) {
-  const nav = document.getElementById('pageNav');
-  const btn = document.getElementById('navCollapseBtn');
-  if (!nav || !btn) return;
-  nav.classList.toggle('is-collapsed', collapsed);
-  btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  btn.textContent = collapsed ? '▸' : '▾';
-  btn.title = collapsed ? 'Expandir seletor de páginas' : 'Recolher seletor de páginas';
-  writeUiFlag('twfNavCollapsed', collapsed);
-  updateStickyOffsets();
+  document.documentElement.style.setProperty('--nav-height', height + 'px');
 }
 
 function applyDockCollapsed(collapsed) {
@@ -137,16 +172,8 @@ function setMobileDockOpen(open) {
 }
 
 function initUiChrome() {
-  applyNavCollapsed(readUiFlag('twfNavCollapsed'));
   applyDockCollapsed(readUiFlag('twfTeamDockCollapsed'));
   updateStickyOffsets();
-
-  const navBtn = document.getElementById('navCollapseBtn');
-  if (navBtn) {
-    navBtn.addEventListener('click', () => {
-      applyNavCollapsed(!document.getElementById('pageNav').classList.contains('is-collapsed'));
-    });
-  }
 
   const dockBtn = document.getElementById('teamDockToggle');
   if (dockBtn) {
@@ -167,6 +194,11 @@ function initUiChrome() {
   if (backdrop) backdrop.addEventListener('click', () => setMobileDockOpen(false));
 
   window.addEventListener('resize', updateStickyOffsets);
+  window.addEventListener('load', updateStickyOffsets);
+  const nav = document.getElementById('pageNav');
+  if (nav && typeof ResizeObserver === 'function') {
+    new ResizeObserver(updateStickyOffsets).observe(nav);
+  }
   document.addEventListener('click', (event) => {
     if (!event.target.closest('.type-picker')) closeAllTypePickers();
   });
@@ -174,6 +206,8 @@ function initUiChrome() {
     if (event.key === 'Escape') {
       closeAllTypePickers();
       setMobileDockOpen(false);
+      if (!document.getElementById('advancedFiltersModal')?.hidden) cancelAdvancedFilters();
+      if (!document.getElementById('blockListModal')?.hidden) closeBlockListModal();
     }
   });
 }
@@ -181,6 +215,7 @@ function initUiChrome() {
 async function init() {
   persist();
   initUiChrome();
+  initDraftFiltersUi();
   loadDraftSession();
   updateDraftRollLabels();
   populateSelects();
@@ -331,6 +366,7 @@ function buildStatRows() {
     inp.min = 0;
     inp.max = 255;
     inp.value = 0;
+    inp.className = 'stat-base-input';
     inp.oninput = () => onStatInput(s.key, inp.value);
 
     const barBg = document.createElement('div');
@@ -347,6 +383,7 @@ function buildStatRows() {
     evInp.min = 0;
     evInp.max = 252;
     evInp.value = 0;
+    evInp.className = 'stat-ev-input';
     evInp.title = 'EV ' + s.label;
     evInp.setAttribute('aria-label', 'EV ' + s.label);
     evInp.oninput = () => onEvInput(s.key, evInp.value);
@@ -356,7 +393,7 @@ function buildStatRows() {
     fin.id = 'final_' + s.key;
     fin.textContent = '0';
 
-    row.append(lbl, inp, barBg, evInp, fin);
+    row.append(lbl, inp, barBg, fin, evInp);
     container.appendChild(row);
   });
 }
@@ -418,10 +455,12 @@ async function loadAllShowdownScripts() {
     const names = Object.values(window.BattlePokedex).filter(p => p && p.num > 0 && p.name).map(p => p.name).sort();
     fillDatalist('speciesList', names);
   }
+  if (normalizeDraftBlockedKeys()) saveDraftSession();
   if (window.BattleAbilities) {
     const abNames = Object.values(window.BattleAbilities).filter(a => a && a.name && a.name !== 'No Ability').map(a => a.name).sort();
     fillDatalist('abilitiesList', abNames);
   }
+  if (normalizeDraftBlockedKeys()) saveDraftSession();
   if (window.BattleMovedex) {
     const moveNames = Object.values(window.BattleMovedex).filter(m => m && m.name && !m.isNonstandard).map(m => m.name).sort();
     fillDatalist('movesList', moveNames);
@@ -701,7 +740,7 @@ function loadSlotToEditor(idx) {
   renderMoveDetails();
   renderStats();
   renderTeamBar();
-  if (window.matchMedia('(max-width: 1099px)').matches) setMobileDockOpen(false);
+  if (window.matchMedia('(max-width: 960px)').matches) setMobileDockOpen(false);
 }
 
 function saveCurrentSlot() {
@@ -799,7 +838,19 @@ function createSlotCard(p, idx, isBench) {
 
   actions.append(focusBtn, swapBtn);
   meta.append(nameDiv, typesDiv, bstDiv, actions);
-  card.append(img, meta);
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'copy-slot-btn';
+  copyBtn.textContent = '📋';
+  copyBtn.title = 'Copiar este Pokémon para o Showdown';
+  copyBtn.setAttribute('aria-label', 'Copiar este Pokémon para o Showdown');
+  copyBtn.onclick = (e) => {
+    e.stopPropagation();
+    copyShowdownSlot(idx);
+  };
+
+  card.append(img, meta, copyBtn);
   return card;
 }
 
@@ -848,36 +899,62 @@ function persist() {
   localStorage.setItem(TEAM_STORAGE_FALLBACK, payload);
 }
 
-function copyShowdownTeam() {
+function showToast(message) {
+  const toast = document.getElementById('toast');
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add('is-visible');
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => { toast.classList.remove('is-visible'); }, 3000);
+}
+
+function formatShowdownPokemon(p) {
   const TYPE_SHORT = {
     Normal: 'No', Fire: 'Fi', Water: 'Wa', Electric: 'El', Grass: 'Gr', Ice: 'Ic',
     Fighting: 'Fg', Poison: 'Po', Ground: 'Gd', Flying: 'Fl', Psychic: 'Ps', Bug: 'Bu',
     Rock: 'Ro', Ghost: 'Gh', Dragon: 'Dr', Dark: 'Da', Steel: 'St', Fairy: 'Fa'
   };
   const toHex = n => Math.max(1, Math.min(255, n)).toString(16).padStart(2, '0');
+  const tCode = (TYPE_SHORT[p.type1] || 'No') + (p.type2 ? (TYPE_SHORT[p.type2] || 'xx') : 'xx');
+  const hexStats = [p.stats.hp || 1, p.stats.atk || 1, p.stats.def || 1, p.stats.spa || 1, p.stats.spd || 1, p.stats.spe || 1].map(toHex).join('');
+  const header = 'z' + tCode + hexStats + ' (' + p.species + ')' + (p.item ? ' @ ' + p.item : '');
+  const out = [header];
+  if (p.ability) out.push('Ability: ' + p.ability);
+  if (p.level !== 100) out.push('Level: ' + p.level);
+  if (p.shiny) out.push('Shiny: Yes');
+  if (p.tera) out.push('Tera Type: ' + p.tera);
+  const evs = p.evs || { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+  out.push('EVs: ' + evs.hp + ' HP / ' + evs.atk + ' Atk / ' + evs.def + ' Def / ' + evs.spa + ' SpA / ' + evs.spd + ' SpD / ' + evs.spe + ' Spe');
+  if (p.nature && p.nature !== 'Hardy') out.push(p.nature + ' Nature');
+  p.moves.filter(Boolean).forEach(m => out.push('- ' + m));
+  return out.join('\n');
+}
 
+function copyShowdownTeam() {
   const starters = team.slice(0, 6).filter(p => p.species && p.species.trim());
-  const lines = starters.map(p => {
-    const tCode = (TYPE_SHORT[p.type1] || 'No') + (p.type2 ? (TYPE_SHORT[p.type2] || 'xx') : 'xx');
-    const hexStats = [p.stats.hp || 1, p.stats.atk || 1, p.stats.def || 1, p.stats.spa || 1, p.stats.spd || 1, p.stats.spe || 1].map(toHex).join('');
-    const header = 'z' + tCode + hexStats + ' (' + p.species + ')' + (p.item ? ' @ ' + p.item : '');
-    const out = [header];
-    if (p.ability) out.push('Ability: ' + p.ability);
-    if (p.level !== 100) out.push('Level: ' + p.level);
-    if (p.shiny) out.push('Shiny: Yes');
-    if (p.tera) out.push('Tera Type: ' + p.tera);
-    const evs = p.evs || { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
-    out.push('EVs: ' + evs.hp + ' HP / ' + evs.atk + ' Atk / ' + evs.def + ' Def / ' + evs.spa + ' SpA / ' + evs.spd + ' SpD / ' + evs.spe + ' Spe');
-    if (p.nature && p.nature !== 'Hardy') out.push(p.nature + ' Nature');
-    p.moves.filter(Boolean).forEach(m => out.push('- ' + m));
-    return out.join('\n');
-  }).join('\n\n');
-
+  const lines = starters.map(formatShowdownPokemon).join('\n\n');
   navigator.clipboard.writeText(lines).then(() => {
-    const toast = document.getElementById('toast');
-    toast.classList.add('is-visible');
-    setTimeout(() => { toast.classList.remove('is-visible'); }, 3000);
+    showToast('✅ Time copiado! Cole no "Import from text" do Pokémon Showdown.');
   });
+}
+
+function copyShowdownSlot(idx) {
+  const p = team[idx];
+  if (!p || !p.species || !p.species.trim()) {
+    showToast('⚠️ Slot vazio — nada para copiar.');
+    return;
+  }
+  navigator.clipboard.writeText(formatShowdownPokemon(p)).then(() => {
+    showToast('✅ ' + (p.nickname || p.species) + ' copiado! Cole no Showdown.');
+  });
+}
+
+function clearTeam() {
+  if (!confirm('Apagar o time inteiro? Os 10 slots (6 titulares e 4 reservas) serão limpos e o time vazio será salvo.')) return;
+  team = Array.from({ length: 10 }, () => emptySlot());
+  persist();
+  loadSlotToEditor(0);
+  showToast('🗑️ Time apagado. Os 10 slots foram limpos.');
 }
 
 function dexId(name) {
@@ -938,6 +1015,60 @@ function abilityDraftKey(name) {
   return dexId(name);
 }
 
+function getDraftSourceDex() {
+  return (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
+}
+
+function isPokemonBlockedKey(key) {
+  const dex = getDraftSourceDex();
+  if (!key || !Object.keys(dex).length) return false;
+  if (dex[key] && dex[key].name) return true;
+  return Object.values(dex).some(p => p && p.name && getEvolutionRootKey(p, dex) === key);
+}
+
+function isAbilityBlockedKey(key) {
+  const table = window.BattleAbilities || {};
+  if (!key || !Object.keys(table).length) return false;
+  if (table[key] && table[key].name && table[key].name !== 'No Ability') return true;
+  return Object.values(table).some(entry => entry && entry.name && entry.name !== 'No Ability' && abilityDraftKey(entry.name) === key);
+}
+
+function uniqueKeys(list) {
+  const seen = new Set();
+  const out = [];
+  (list || []).forEach(key => {
+    const clean = String(key || '').trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    out.push(clean);
+  });
+  return out;
+}
+
+function normalizeDraftBlockedKeys() {
+  const pokeIn = uniqueKeys(draftSession.blockedPokeKeys);
+  const abilIn = uniqueKeys(draftSession.blockedAbilityKeys);
+  const pokeOut = [];
+  const abilOut = [];
+  const canClassify = Object.keys(getDraftSourceDex()).length > 0 && Object.keys(window.BattleAbilities || {}).length > 0;
+
+  pokeIn.forEach(key => {
+    if (canClassify && isAbilityBlockedKey(key) && !isPokemonBlockedKey(key)) abilOut.push(key);
+    else pokeOut.push(key);
+  });
+  abilIn.forEach(key => {
+    if (canClassify && isPokemonBlockedKey(key) && !isAbilityBlockedKey(key)) pokeOut.push(key);
+    else abilOut.push(key);
+  });
+
+  const nextPoke = uniqueKeys(pokeOut);
+  const nextAbil = uniqueKeys(abilOut);
+  const changed = nextPoke.join('|') !== pokeIn.join('|') || nextAbil.join('|') !== uniqueKeys(draftSession.blockedAbilityKeys).join('|');
+  draftSession.blockedPokeKeys = nextPoke;
+  draftSession.blockedAbilityKeys = nextAbil;
+  return changed;
+}
+
 function loadDraftSession() {
   try {
     const raw = JSON.parse(localStorage.getItem('twfDraftSessionV1') || 'null');
@@ -951,10 +1082,12 @@ function loadDraftSession() {
   } catch (e) {
     draftSession = { rollCount: 0, blockedPokeKeys: [], blockedAbilityKeys: [] };
   }
-  updateSessionIndicators();
+  if (normalizeDraftBlockedKeys()) saveDraftSession();
+  else updateSessionIndicators();
 }
 
 function saveDraftSession() {
+  normalizeDraftBlockedKeys();
   localStorage.setItem('twfDraftSessionV1', JSON.stringify({
     rollCount: draftSession.rollCount,
     blockedPokeKeys: draftSession.blockedPokeKeys,
@@ -969,6 +1102,7 @@ function updateSessionIndicators() {
   if (rolls) rolls.textContent = String(draftSession.rollCount || 0);
   const total = (draftSession.blockedPokeKeys || []).length + (draftSession.blockedAbilityKeys || []).length;
   if (blocked) blocked.textContent = String(total);
+  if (!document.getElementById('blockListModal')?.hidden) renderBlockListModal();
 }
 
 function resetDraftSession() {
@@ -1042,42 +1176,574 @@ function ensureDexLoaded() {
   return { sourceDex, sourceAbil };
 }
 
+const COMPARE_OPS = ['>', '>=', '=', '<=', '<'];
+const SUM_SLOT_OPTIONS = [{ key: 'none', label: 'none' }, ...STAT_KEYS];
+const LEGEND_SUBFILTER_IDS = ['advLegend', 'advMythical', 'advUltraBeast', 'advParadox'];
+
+function parseBoundedInt(value, fallback, min, max) {
+  const n = parseInt(value, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function genFromNationalNum(num) {
+  if (!Number.isFinite(num) || num <= 0) return null;
+  if (num <= 151) return 1;
+  if (num <= 251) return 2;
+  if (num <= 386) return 3;
+  if (num <= 493) return 4;
+  if (num <= 649) return 5;
+  if (num <= 721) return 6;
+  if (num <= 809) return 7;
+  if (num <= 905) return 8;
+  return 9;
+}
+
+function nationalNumForGen(p, sourceDex) {
+  if (p && typeof p.num === 'number' && p.num > 0) return p.num;
+  const fallbackName = p && (p.baseSpecies || p.changesFrom);
+  if (fallbackName) {
+    const base = findDexEntry(sourceDex, fallbackName);
+    if (base && typeof base.num === 'number' && base.num > 0) return base.num;
+  }
+  return null;
+}
+
+function pokemonGeneration(p, sourceDex) {
+  return genFromNationalNum(nationalNumForGen(p, sourceDex));
+}
+
+function passesGenerationFilter(p, sourceDex) {
+  if (!selectedGen || selectedGen === 'all') return true;
+  const gen = pokemonGeneration(p, sourceDex);
+  if (gen == null) return true;
+  return String(gen) === String(selectedGen);
+}
+
+function isAlwaysBlockedCosmeticForm(p) {
+  const forme = String(p.forme || '');
+  const name = String(p.name || '');
+  return ['Cosplay', 'Starter', 'Totem'].some(tag => forme.includes(tag) || name.includes('-' + tag));
+}
+
+function isGmaxForm(p) {
+  if (!p) return false;
+  const forme = String(p.forme || '');
+  const name = String(p.name || '');
+  const tags = Array.isArray(p.tags) ? p.tags : [];
+  if (/gmax/i.test(forme)) return true;
+  if (/gmax/i.test(name) || /gigantamax/i.test(name)) return true;
+  if (tags.some(tag => /gmax|gigantamax/i.test(String(tag)))) return true;
+  return false;
+}
+
+function collectSpeciesTags(p, sourceDex) {
+  const tags = [];
+  const seen = new Set();
+  let current = p;
+  while (current && current.name && !seen.has(current.name)) {
+    seen.add(current.name);
+    if (Array.isArray(current.tags)) tags.push(...current.tags);
+    const nextName = current.baseSpecies || current.changesFrom;
+    if (!nextName || dexId(nextName) === dexId(current.name)) break;
+    current = findDexEntry(sourceDex, nextName);
+  }
+  return tags;
+}
+
+function classifySpecialSpecies(p, sourceDex) {
+  const tags = collectSpeciesTags(p, sourceDex);
+  const has = (label) => tags.includes(label);
+  return {
+    legendary: has('Restricted Legendary') || has('Sub-Legendary') || p.forme === 'Primal',
+    mythical: has('Mythical'),
+    ultraBeast: has('Ultra Beast'),
+    paradox: has('Paradox')
+  };
+}
+
+function compareStatValues(left, op, right) {
+  if (op === '>') return left > right;
+  if (op === '>=') return left >= right;
+  if (op === '=') return left === right;
+  if (op === '<=') return left <= right;
+  if (op === '<') return left < right;
+  return true;
+}
+
+function selectedSumSlots(rule) {
+  return (rule && Array.isArray(rule.slots) ? rule.slots : []).filter(slot => STAT_KEYS.some(s => s.key === slot));
+}
+
+function parseStatSumValue(value) {
+  if (value === '' || value === null || value === undefined) return null;
+  const text = String(value).trim();
+  if (!/^-?\d+$/.test(text)) return null;
+  return parseInt(text, 10);
+}
+
+function isActiveStatSumRule(rule) {
+  return selectedSumSlots(rule).length > 0 && parseStatSumValue(rule && rule.value) !== null && COMPARE_OPS.includes(rule.op);
+}
+
+function statSumRuleHasDuplicates(rule) {
+  const slots = selectedSumSlots(rule);
+  return new Set(slots).size !== slots.length;
+}
+
+function sumSlotSelectHtml(selected) {
+  return SUM_SLOT_OPTIONS.map(opt => '<option value="' + opt.key + '"' + (opt.key === selected ? ' selected' : '') + '>' + opt.label + '</option>').join('');
+}
+
+function legendFlagList(filters) {
+  return [filters.allowLegendary, filters.allowMythical, filters.allowUltraBeast, filters.allowParadox];
+}
+
+function currentLegendSource() {
+  return advancedModalOpen ? draftFilters : appliedFilters;
+}
+
+function syncLegendMasterToggle() {
+  const box = document.getElementById('fltLegend');
+  if (!box) return;
+  const flags = legendFlagList(currentLegendSource());
+  const allOn = flags.every(Boolean);
+  const allOff = flags.every(flag => !flag);
+  box.indeterminate = !allOn && !allOff;
+  box.checked = allOn;
+}
+
+function setAllLegendFlags(target, on) {
+  target.allowLegendary = on;
+  target.allowMythical = on;
+  target.allowUltraBeast = on;
+  target.allowParadox = on;
+}
+
+function applyLegendMasterClick() {
+  const source = currentLegendSource();
+  const flags = legendFlagList(source);
+  const next = !flags.every(Boolean);
+  setAllLegendFlags(source, next);
+  if (advancedModalOpen) {
+    setAllLegendFlags(draftFilters, next);
+    writeLegendSubfiltersToModal(draftFilters);
+  } else {
+    setAllLegendFlags(appliedFilters, next);
+  }
+  syncLegendMasterToggle();
+}
+
+function writeLegendSubfiltersToModal(filters) {
+  const map = {
+    advLegend: filters.allowLegendary,
+    advMythical: filters.allowMythical,
+    advUltraBeast: filters.allowUltraBeast,
+    advParadox: filters.allowParadox
+  };
+  Object.entries(map).forEach(([id, on]) => {
+    const el = document.getElementById(id);
+    if (el) el.checked = Boolean(on);
+  });
+}
+
+function readLegendSubfiltersFromModal() {
+  draftFilters.allowLegendary = Boolean(document.getElementById('advLegend')?.checked);
+  draftFilters.allowMythical = Boolean(document.getElementById('advMythical')?.checked);
+  draftFilters.allowUltraBeast = Boolean(document.getElementById('advUltraBeast')?.checked);
+  draftFilters.allowParadox = Boolean(document.getElementById('advParadox')?.checked);
+}
+
+function syncMaxBstInputs(value, sourceId) {
+  const next = parseBoundedInt(value, 1200, 0, 1200);
+  appliedFilters.maxBst = next;
+  if (advancedModalOpen) draftFilters.maxBst = next;
+  ['fltMaxBst', 'advMaxBst'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el || id === sourceId) return;
+    if (String(el.value) !== String(next)) el.value = String(next);
+  });
+}
+
+function statSelectHtml(selected) {
+  return STAT_KEYS.map(s => '<option value="' + s.key + '"' + (s.key === selected ? ' selected' : '') + '>' + s.label + '</option>').join('');
+}
+
+function renderStatCompareList() {
+  const list = document.getElementById('statCompareList');
+  if (!list) return;
+  const rules = draftFilters.statCompares.length ? draftFilters.statCompares : [{ left: '', op: '>', right: '' }];
+  draftFilters.statCompares = rules.map(rule => ({ left: rule.left || '', op: rule.op || '>', right: rule.right || '' }));
+  list.innerHTML = draftFilters.statCompares.map((rule, index) => `
+    <div class="adv-rule-row" data-compare-index="${index}">
+      <select data-compare-field="left">${'<option value="">Stat A</option>' + statSelectHtml(rule.left)}</select>
+      <select data-compare-field="op">${COMPARE_OPS.map(op => '<option value="' + op + '"' + (op === rule.op ? ' selected' : '') + '>' + op + '</option>').join('')}</select>
+      <select data-compare-field="right">${'<option value="">Stat B</option>' + statSelectHtml(rule.right)}</select>
+      <button type="button" class="adv-rule-remove" data-remove-compare="${index}" title="Remover condição">×</button>
+    </div>
+  `).join('');
+}
+
+function renderStatSumList() {
+  const list = document.getElementById('statSumList');
+  if (!list) return;
+  const rules = draftFilters.statSums.length ? draftFilters.statSums : [defaultStatSumRule()];
+  draftFilters.statSums = rules.map(cloneStatSumRule);
+  list.innerHTML = draftFilters.statSums.map((rule, index) => {
+    const dupHint = statSumRuleHasDuplicates(rule)
+      ? '<span class="adv-sum-dup-hint">Stat repetido: a soma usa cada seleção.</span>'
+      : '';
+    return `
+    <div class="adv-rule-row" data-sum-index="${index}">
+      <div class="adv-sum-slots">
+        ${[0, 1, 2, 3, 4].map(slotIndex => `<select data-sum-slot="${slotIndex}">${sumSlotSelectHtml(rule.slots[slotIndex] || 'none')}</select>`).join('')}
+      </div>
+      <select data-sum-op>${COMPARE_OPS.map(op => '<option value="' + op + '"' + (op === rule.op ? ' selected' : '') + '>' + op + '</option>').join('')}</select>
+      <input type="number" class="filter-num-md" data-sum-value value="${escapeHtml(rule.value)}" placeholder="Valor" />
+      <button type="button" class="adv-rule-remove" data-remove-sum="${index}" title="Remover fórmula">×</button>
+      ${dupHint}
+    </div>
+  `;
+  }).join('');
+  updateStatSumFeedback();
+}
+
+function updateStatSumFeedback() {
+  const box = document.getElementById('advSumFeedback');
+  if (!box) return;
+  const hasDup = (draftFilters.statSums || []).some(statSumRuleHasDuplicates);
+  if (hasDup) {
+    box.hidden = false;
+    box.textContent = 'Há status repetido em uma fórmula. A soma considera cada slot selecionado.';
+  } else {
+    box.hidden = true;
+    box.textContent = '';
+  }
+}
+
+function readDraftFiltersFromModal() {
+  draftFilters.minBst = parseBoundedInt(document.getElementById('advMinBst')?.value, 0, 0, 1200);
+  draftFilters.maxBst = parseBoundedInt(document.getElementById('advMaxBst')?.value, 1200, 0, 1200);
+  draftFilters.statKey = document.getElementById('advStatKey')?.value || '';
+  draftFilters.statVal = parseBoundedInt(document.getElementById('advStatVal')?.value, 0, 0, 255);
+  draftFilters.allowGmax = Boolean(document.getElementById('advAllowGmax')?.checked);
+  readLegendSubfiltersFromModal();
+  draftFilters.statCompares = Array.from(document.querySelectorAll('#statCompareList .adv-rule-row')).map(row => ({
+    left: row.querySelector('[data-compare-field="left"]')?.value || '',
+    op: row.querySelector('[data-compare-field="op"]')?.value || '>',
+    right: row.querySelector('[data-compare-field="right"]')?.value || ''
+  }));
+  draftFilters.statSums = Array.from(document.querySelectorAll('#statSumList .adv-rule-row')).map(row => cloneStatSumRule({
+    slots: [0, 1, 2, 3, 4].map(slotIndex => row.querySelector('[data-sum-slot="' + slotIndex + '"]')?.value || 'none'),
+    op: row.querySelector('[data-sum-op]')?.value || '>=',
+    value: row.querySelector('[data-sum-value]')?.value ?? ''
+  }));
+}
+
+function writeDraftFiltersToModal() {
+  const minBst = document.getElementById('advMinBst');
+  const maxBst = document.getElementById('advMaxBst');
+  const statKey = document.getElementById('advStatKey');
+  const statVal = document.getElementById('advStatVal');
+  const gmax = document.getElementById('advAllowGmax');
+  if (minBst) minBst.value = String(draftFilters.minBst);
+  if (maxBst) maxBst.value = String(appliedFilters.maxBst);
+  if (statKey) statKey.value = draftFilters.statKey || '';
+  if (statVal) statVal.value = String(draftFilters.statVal || 0);
+  if (gmax) gmax.checked = Boolean(draftFilters.allowGmax);
+  writeLegendSubfiltersToModal(draftFilters);
+  renderStatCompareList();
+  renderStatSumList();
+}
+
+function openAdvancedFilters() {
+  draftFilters = cloneAdvancedFilters(appliedFilters);
+  draftFilters.maxBst = appliedFilters.maxBst;
+  advancedModalOpen = true;
+  writeDraftFiltersToModal();
+  syncLegendMasterToggle();
+  const modal = document.getElementById('advancedFiltersModal');
+  if (modal) modal.hidden = false;
+}
+
+function closeAdvancedFiltersModal() {
+  advancedModalOpen = false;
+  const modal = document.getElementById('advancedFiltersModal');
+  if (modal) modal.hidden = true;
+  syncLegendMasterToggle();
+}
+
+function cancelAdvancedFilters() {
+  draftFilters = cloneAdvancedFilters(appliedFilters);
+  closeAdvancedFiltersModal();
+}
+
+function applyAdvancedFilters() {
+  readDraftFiltersFromModal();
+  appliedFilters = cloneAdvancedFilters(draftFilters);
+  appliedFilters.statCompares = draftFilters.statCompares.filter(rule => rule.left && rule.right && COMPARE_OPS.includes(rule.op));
+  appliedFilters.statSums = draftFilters.statSums.map(cloneStatSumRule);
+  syncMaxBstInputs(appliedFilters.maxBst);
+  closeAdvancedFiltersModal();
+}
+
+function passesAdvancedStatRules(p, filters) {
+  const stats = p.baseStats || {};
+  for (const rule of filters.statCompares || []) {
+    if (!rule.left || !rule.right || !COMPARE_OPS.includes(rule.op)) continue;
+    if (!compareStatValues(stats[rule.left] || 0, rule.op, stats[rule.right] || 0)) return false;
+  }
+  const activeSums = (filters.statSums || []).filter(isActiveStatSumRule);
+  if (activeSums.length) {
+    const matchesAnySum = activeSums.some(rule => {
+      const sum = selectedSumSlots(rule).reduce((total, key) => total + (stats[key] || 0), 0);
+      return compareStatValues(sum, rule.op, parseStatSumValue(rule.value));
+    });
+    if (!matchesAnySum) return false;
+  }
+  return true;
+}
+
+function setSelectedGen(gen) {
+  selectedGen = gen || 'all';
+  document.querySelectorAll('#fltGenChips .gen-chip').forEach(chip => {
+    chip.classList.toggle('is-active', chip.dataset.gen === String(selectedGen));
+  });
+}
+
+function resolveBlockedPokeLabel(key) {
+  const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
+  if (sourceDex[key] && sourceDex[key].name) return sourceDex[key].name;
+  if (!Object.keys(sourceDex).length) return key;
+  const matches = Object.values(sourceDex).filter(p => p && p.name && getEvolutionRootKey(p, sourceDex) === key);
+  if (!matches.length) return key;
+  const root = matches.find(p => !p.prevo) || matches[0];
+  return root.name;
+}
+
+function resolveBlockedAbilityLabel(key) {
+  const table = window.BattleAbilities || {};
+  if (table[key] && table[key].name) return table[key].name;
+  const found = Object.values(table).find(entry => entry && abilityDraftKey(entry.name) === key);
+  return found ? found.name : key;
+}
+
+function setBlockListTab(tab) {
+  blockListTab = tab === 'ability' ? 'ability' : 'poke';
+  renderBlockListModal();
+}
+
+function renderBlockListModal() {
+  const pokeBox = document.getElementById('blockListPoke');
+  const abilBox = document.getElementById('blockListAbility');
+  if (!pokeBox || !abilBox) return;
+
+  if (normalizeDraftBlockedKeys()) {
+    localStorage.setItem('twfDraftSessionV1', JSON.stringify({
+      rollCount: draftSession.rollCount,
+      blockedPokeKeys: draftSession.blockedPokeKeys,
+      blockedAbilityKeys: draftSession.blockedAbilityKeys
+    }));
+  }
+  const pokeKeys = draftSession.blockedPokeKeys || [];
+  const abilKeys = draftSession.blockedAbilityKeys || [];
+  const showPoke = blockListTab !== 'ability';
+
+  pokeBox.innerHTML = '';
+  abilBox.innerHTML = '';
+
+  if (showPoke) {
+    pokeBox.innerHTML = pokeKeys.length
+      ? pokeKeys.map(key => `
+        <div class="block-item">
+          <span class="block-item-name">${escapeHtml(resolveBlockedPokeLabel(key))}</span>
+          <button type="button" class="block-item-remove" data-unblock-poke="${escapeHtml(key)}" title="Remover da lista de bloqueio" aria-label="Remover Pokémon da lista de bloqueio">×</button>
+        </div>
+      `).join('')
+      : '<div class="block-empty">Nenhum Pokémon bloqueado nesta sessão.</div>';
+  } else {
+    abilBox.innerHTML = abilKeys.length
+      ? abilKeys.map(key => `
+        <div class="block-item">
+          <span class="block-item-name">${escapeHtml(resolveBlockedAbilityLabel(key))}</span>
+          <button type="button" class="block-item-remove" data-unblock-ability="${escapeHtml(key)}" title="Remover da lista de bloqueio" aria-label="Remover habilidade da lista de bloqueio">×</button>
+        </div>
+      `).join('')
+      : '<div class="block-empty">Nenhuma habilidade bloqueada nesta sessão.</div>';
+  }
+
+  pokeBox.hidden = !showPoke;
+  abilBox.hidden = showPoke;
+  pokeBox.setAttribute('aria-hidden', showPoke ? 'false' : 'true');
+  abilBox.setAttribute('aria-hidden', showPoke ? 'true' : 'false');
+  document.querySelectorAll('#blockListTabs [data-block-tab]').forEach(tab => {
+    const active = tab.dataset.blockTab === blockListTab;
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+}
+
+function openBlockListModal() {
+  renderBlockListModal();
+  const modal = document.getElementById('blockListModal');
+  if (modal) modal.hidden = false;
+}
+
+function closeBlockListModal() {
+  const modal = document.getElementById('blockListModal');
+  if (modal) modal.hidden = true;
+}
+
+function removeBlockedPokeKey(key) {
+  draftSession.blockedPokeKeys = (draftSession.blockedPokeKeys || []).filter(item => item !== key);
+  saveDraftSession();
+}
+
+function removeBlockedAbilityKey(key) {
+  draftSession.blockedAbilityKeys = (draftSession.blockedAbilityKeys || []).filter(item => item !== key);
+  saveDraftSession();
+}
+
+function initDraftFiltersUi() {
+  appliedFilters = defaultAdvancedFilters();
+  draftFilters = cloneAdvancedFilters(appliedFilters);
+  syncMaxBstInputs(appliedFilters.maxBst);
+  syncLegendMasterToggle();
+
+  document.querySelectorAll('#fltGenChips .gen-chip').forEach(chip => {
+    chip.addEventListener('click', () => setSelectedGen(chip.dataset.gen || 'all'));
+  });
+
+  const maxBstOutside = document.getElementById('fltMaxBst');
+  if (maxBstOutside) {
+    maxBstOutside.addEventListener('input', () => syncMaxBstInputs(maxBstOutside.value, 'fltMaxBst'));
+  }
+  const maxBstInside = document.getElementById('advMaxBst');
+  if (maxBstInside) {
+    maxBstInside.addEventListener('input', () => syncMaxBstInputs(maxBstInside.value, 'advMaxBst'));
+  }
+
+  const legendMaster = document.getElementById('fltLegend');
+  if (legendMaster) {
+    legendMaster.addEventListener('click', (event) => {
+      event.preventDefault();
+      applyLegendMasterClick();
+      requestAnimationFrame(syncLegendMasterToggle);
+    });
+  }
+
+  LEGEND_SUBFILTER_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('change', () => {
+      readLegendSubfiltersFromModal();
+      syncLegendMasterToggle();
+    });
+  });
+
+  document.getElementById('openAdvancedFiltersBtn')?.addEventListener('click', openAdvancedFilters);
+  document.getElementById('applyAdvancedFiltersBtn')?.addEventListener('click', applyAdvancedFilters);
+  document.getElementById('cancelAdvancedFiltersBtn')?.addEventListener('click', cancelAdvancedFilters);
+  document.getElementById('closeAdvancedFiltersBtn')?.addEventListener('click', cancelAdvancedFilters);
+  document.getElementById('openBlockListBtn')?.addEventListener('click', openBlockListModal);
+  document.getElementById('closeBlockListBtn')?.addEventListener('click', closeBlockListModal);
+  document.getElementById('closeBlockListFootBtn')?.addEventListener('click', closeBlockListModal);
+
+  document.querySelectorAll('[data-modal-cancel]').forEach(el => {
+    el.addEventListener('click', () => {
+      if (el.dataset.modalCancel === 'advanced') cancelAdvancedFilters();
+      if (el.dataset.modalCancel === 'block') closeBlockListModal();
+    });
+  });
+
+  document.getElementById('addStatCompareBtn')?.addEventListener('click', () => {
+    readDraftFiltersFromModal();
+    draftFilters.statCompares.push({ left: '', op: '>', right: '' });
+    renderStatCompareList();
+  });
+  document.getElementById('addStatSumBtn')?.addEventListener('click', () => {
+    readDraftFiltersFromModal();
+    draftFilters.statSums.push(defaultStatSumRule());
+    renderStatSumList();
+  });
+
+  document.getElementById('statCompareList')?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-remove-compare]');
+    if (!btn) return;
+    readDraftFiltersFromModal();
+    const index = parseInt(btn.dataset.removeCompare, 10);
+    draftFilters.statCompares.splice(index, 1);
+    renderStatCompareList();
+  });
+  document.getElementById('statCompareList')?.addEventListener('change', () => readDraftFiltersFromModal());
+
+  document.getElementById('statSumList')?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-remove-sum]');
+    if (!btn) return;
+    readDraftFiltersFromModal();
+    const index = parseInt(btn.dataset.removeSum, 10);
+    draftFilters.statSums.splice(index, 1);
+    renderStatSumList();
+  });
+  document.getElementById('statSumList')?.addEventListener('change', () => {
+    readDraftFiltersFromModal();
+    renderStatSumList();
+  });
+  document.getElementById('statSumList')?.addEventListener('input', (event) => {
+    if (!event.target.matches('[data-sum-value]')) return;
+    readDraftFiltersFromModal();
+    updateStatSumFeedback();
+  });
+
+  document.getElementById('blockListTabs')?.addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-block-tab]');
+    if (!tab) return;
+    event.preventDefault();
+    setBlockListTab(tab.dataset.blockTab);
+  });
+
+  document.getElementById('blockListModal')?.addEventListener('click', (event) => {
+    const pokeBtn = event.target.closest('[data-unblock-poke]');
+    if (pokeBtn) {
+      removeBlockedPokeKey(pokeBtn.dataset.unblockPoke);
+      return;
+    }
+    const abilBtn = event.target.closest('[data-unblock-ability]');
+    if (abilBtn) removeBlockedAbilityKey(abilBtn.dataset.unblockAbility);
+  });
+}
+
 function collectValidPokemon(data) {
   const allowNormal = document.getElementById('fltNormal')?.checked ?? true;
-  const allowLegend = document.getElementById('fltLegend')?.checked ?? true;
   const allowMega = document.getElementById('fltMega')?.checked ?? true;
   const finalOnly = document.getElementById('fltFinalOnly')?.checked ?? true;
   const reqType = document.getElementById('fltType')?.value || '';
-  const minBst = parseInt(document.getElementById('fltMinBst')?.value, 10) || 0;
-  const maxBstRaw = parseInt(document.getElementById('fltMaxBst')?.value, 10);
-  const maxBst = isNaN(maxBstRaw) ? 1200 : maxBstRaw;
-  const statKey = document.getElementById('fltStatKey')?.value || '';
-  const minStatVal = parseInt(document.getElementById('fltStatVal')?.value, 10) || 0;
-  const legendTags = ['Restricted Legendary', 'Sub-Legendary', 'Mythical', 'Ultra Beast', 'Paradox'];
+  const filters = appliedFilters;
+  const minBst = filters.minBst || 0;
+  const maxBst = Number.isFinite(filters.maxBst) ? filters.maxBst : 1200;
+  const statKey = filters.statKey || '';
+  const minStatVal = filters.statVal || 0;
 
   return Object.values(data.sourceDex).filter(p => {
     if (!p || !p.name || typeof p.num !== 'number' || p.num <= 0 || !p.baseStats) return false;
-    if (p.forme && ['Cosplay', 'Starter', 'Totem', 'Gmax'].some(tag => p.forme.includes(tag))) return false;
+    if (isAlwaysBlockedCosmeticForm(p)) return false;
+    if (isGmaxForm(p) && !filters.allowGmax) return false;
+    if (!passesGenerationFilter(p, data.sourceDex)) return false;
 
     const isMega = Boolean(
       (p.forme && (p.forme === 'Mega' || p.forme === 'Mega-X' || p.forme === 'Mega-Y' || p.forme.startsWith('Mega'))) ||
       (p.name && (p.name.includes('-Mega') || p.name.includes(' Mega')))
     );
 
-    const baseEntry = p.baseSpecies ? data.sourceDex[dexId(p.baseSpecies)] : null;
-    const ownTags = Array.isArray(p.tags) ? p.tags : [];
-    const baseTags = (baseEntry && Array.isArray(baseEntry.tags)) ? baseEntry.tags : [];
-    const allTags = [...ownTags, ...baseTags];
-
-    const isLegend = Boolean(
-      allTags.some(t => legendTags.includes(t)) ||
-      (p.forme && p.forme === 'Primal')
-    );
-
-    const isNormal = !isMega && !isLegend;
+    const special = classifySpecialSpecies(p, data.sourceDex);
+    const isSpecial = special.legendary || special.mythical || special.ultraBeast || special.paradox;
+    const isNormal = !isMega && !isSpecial;
 
     if (isMega && !allowMega) return false;
-    if (isLegend && !allowLegend) return false;
+    if (special.legendary && !filters.allowLegendary) return false;
+    if (special.mythical && !filters.allowMythical) return false;
+    if (special.ultraBeast && !filters.allowUltraBeast) return false;
+    if (special.paradox && !filters.allowParadox) return false;
     if (isNormal && !allowNormal) return false;
 
     if (finalOnly && !isMega && Array.isArray(p.evos) && p.evos.length > 0) return false;
@@ -1088,6 +1754,7 @@ function collectValidPokemon(data) {
     if (bst < minBst || bst > maxBst) return false;
 
     if (statKey && (p.baseStats[statKey] || 0) < minStatVal) return false;
+    if (!passesAdvancedStatRules(p, filters)) return false;
 
     return true;
   });
@@ -1113,7 +1780,7 @@ function renderDraftPokemonList() {
 
     return `
       <div class="draft-poke-row ${isShiny ? 'shiny' : ''}" onclick="applyDraftPokemon('${safeName}', ${isShiny})">
-        <button type="button" class="reroll-card-btn" title="Rerodar apenas este" onclick="event.stopPropagation(); rerollSinglePokemon(${index})">🔄</button>
+        <button type="button" class="reroll-card-btn" title="Rerodar apenas este" onclick="event.stopPropagation(); rerollSinglePokemon(${index})">↻</button>
         <img class="draft-poke-sprite" src="${spriteUrl}" onerror="this.src='${getSpriteUrl(p.name, false)}'" />
         <div>
           <div class="draft-poke-name">${p.name}${shinyBadge}</div>
@@ -1231,7 +1898,7 @@ function renderDraftAbilityList() {
   if (!abListEl) return;
   abListEl.innerHTML = currentDraftAbilities.map((ab, index) => `
     <div class="draft-abil-row" onclick="applyDraftAbility('${jsAttr(ab.name)}')">
-      <button type="button" class="reroll-card-btn" title="Rerodar apenas este" onclick="event.stopPropagation(); rerollSingleAbility(${index})">🔄</button>
+      <button type="button" class="reroll-card-btn" title="Rerodar apenas este" onclick="event.stopPropagation(); rerollSingleAbility(${index})">↻</button>
       <div class="draft-abil-name">⚡ ${ab.name}</div>
       <div class="draft-abil-desc">${ab.desc}</div>
     </div>

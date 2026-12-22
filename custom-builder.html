@@ -4,44 +4,43 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Custom Teambuilder — Then We Fight</title>
-  <link rel="stylesheet" href="custom-builder.css?v=8" />
+  <link rel="stylesheet" href="custom-builder.css?v=13" />
 </head>
 <body>
   <nav class="page-nav" id="pageNav" aria-label="Páginas Then We Fight">
-    <button type="button" class="nav-collapse-btn" id="navCollapseBtn" aria-expanded="true" aria-controls="pageNavLinks" title="Recolher seletor de páginas">▾</button>
+    <div class="page-nav-left">
+      <a href="index.html" class="btn-hub">🏠 Voltar ao Hub</a>
+    </div>
     <div class="page-nav-links" id="pageNavLinks">
       <a href="./custom-builder.html" class="page-nav-link is-active" aria-current="page">🛠️ Teambuilder</a>
       <a href="./battle-notes.html" class="page-nav-link">📝 Battle Notes</a>
       <a href="./pokedex.html" class="page-nav-link">📘 Pokédex</a>
     </div>
+    <div class="page-nav-right">
+      <button type="button" class="btn-success" onclick="copyShowdownTeam()">📋 Copiar Time</button>
+      <button type="button" class="btn-danger" onclick="clearTeam()">🗑️ Apagar Time</button>
+    </div>
   </nav>
 
   <div class="container">
-    <header class="page-header">
-      <div>
-        <h1>⚡ Custom Teambuilder — Then We Fight</h1>
-        <small class="page-subtitle">Edite Tipos, Status Base, Habilidades, Itens e Golpes livremente</small>
-      </div>
-      <div class="header-actions">
-        <a href="index.html" class="btn-hub">🏠 Voltar ao Hub</a>
-        <button type="button" class="btn-success" onclick="copyShowdownTeam()">📋 Copiar Time para Showdown</button>
-      </div>
-    </header>
-
     <div class="workspace" id="workspace">
       <aside class="team-dock" id="teamDock">
-        <div class="team-dock-toolbar">
-          <strong class="team-dock-title">Time</strong>
-          <button type="button" class="dock-collapse-btn" id="teamDockToggle" aria-expanded="true" title="Recolher dock do time">⟨</button>
+        <div class="team-dock-scroll" id="teamDockScroll">
+          <div class="team-dock-inner">
+            <div class="team-dock-toolbar">
+              <strong class="team-dock-title">Time</strong>
+            </div>
+            <div class="section-bar-header">
+              <span>⚔️ Titulares (6)</span>
+            </div>
+            <div class="team-bar" id="teamBar"></div>
+            <div class="section-bar-header">
+              <span>🪑 Reservas (4)</span>
+            </div>
+            <div class="bench-bar" id="benchBar"></div>
+          </div>
         </div>
-        <div class="section-bar-header">
-          <span>⚔️ Titulares (6)</span>
-        </div>
-        <div class="team-bar" id="teamBar"></div>
-        <div class="section-bar-header">
-          <span>🪑 Reservas (4)</span>
-        </div>
-        <div class="bench-bar" id="benchBar"></div>
+        <button type="button" class="dock-collapse-btn" id="teamDockToggle" aria-expanded="true" title="Recolher dock do time">⟨</button>
       </aside>
 
       <button type="button" class="team-dock-mobile-btn" id="teamDockMobileBtn" aria-expanded="false" aria-controls="teamDock">⚔️ Time</button>
@@ -52,6 +51,7 @@
           <div class="draft-session-bar">
             <span>🎲 Rolls na Sessão: <strong id="sessionRollCount">0</strong></span>
             <span>🚫 Bloqueados: <strong id="sessionBlockedCount">0</strong></span>
+            <button type="button" id="openBlockListBtn" class="btn-session">📋 Lista de Bloqueio</button>
             <button type="button" id="resetSessionBtn" onclick="resetDraftSession()">🔄 Nova Sessão</button>
           </div>
           <div class="draft-header">
@@ -68,9 +68,27 @@
           <div class="draft-filters">
             <div class="filter-row">
               <label class="filter-check"><input type="checkbox" id="fltNormal" checked /> Pokémon Normais</label>
-              <label class="filter-check"><input type="checkbox" id="fltLegend" checked /> Lendários / Míticos / UB / Paradox</label>
+              <label class="filter-check" title="Alterna Lendários, Míticos, Ultra Beasts e Paradoxos juntos">
+                <input type="checkbox" id="fltLegend" checked /> Lendários / Míticos / UB / Paradox
+              </label>
               <label class="filter-check"><input type="checkbox" id="fltMega" checked /> Mega Evoluções</label>
               <label class="filter-check"><input type="checkbox" id="fltFinalOnly" checked /> Apenas evoluções finais</label>
+            </div>
+
+            <div class="filter-row gen-filter-row">
+              <span class="filter-inline-label">Geração:</span>
+              <div class="gen-chips" id="fltGenChips" role="group" aria-label="Filtro de geração">
+                <button type="button" class="gen-chip is-active" data-gen="all">Todas</button>
+                <button type="button" class="gen-chip" data-gen="1">Gen 1</button>
+                <button type="button" class="gen-chip" data-gen="2">Gen 2</button>
+                <button type="button" class="gen-chip" data-gen="3">Gen 3</button>
+                <button type="button" class="gen-chip" data-gen="4">Gen 4</button>
+                <button type="button" class="gen-chip" data-gen="5">Gen 5</button>
+                <button type="button" class="gen-chip" data-gen="6">Gen 6</button>
+                <button type="button" class="gen-chip" data-gen="7">Gen 7</button>
+                <button type="button" class="gen-chip" data-gen="8">Gen 8</button>
+                <button type="button" class="gen-chip" data-gen="9">Gen 9</button>
+              </div>
             </div>
 
             <div class="filter-row">
@@ -88,26 +106,16 @@
               </div>
 
               <div class="filter-group">
-                <label>BST:</label>
-                <input type="number" id="fltMinBst" class="filter-num-sm" value="0" min="0" max="1200" step="10" />
-                <span>a</span>
+                <label for="fltMaxBst">BST Máximo:</label>
                 <input type="number" id="fltMaxBst" class="filter-num-md" value="1200" min="0" max="1200" step="10" />
-              </div>
-
-              <div class="filter-group">
-                <label>Status Mínimo:</label>
-                <select id="fltStatKey">
-                  <option value="">Nenhum</option>
-                  <option value="hp">HP</option><option value="atk">Atk</option><option value="def">Def</option>
-                  <option value="spa">SpA</option><option value="spd">SpD</option><option value="spe">Spe</option>
-                </select>
-                <input type="number" id="fltStatVal" class="filter-num-sm" value="0" min="0" max="255" />
               </div>
 
               <div class="filter-group">
                 <label>✨ Chance Shiny: 1 /</label>
                 <input type="number" id="fltShinyOdds" class="filter-num-lg" value="100" min="1" max="100000" />
               </div>
+
+              <button type="button" class="btn-primary" id="openAdvancedFiltersBtn">Filtros Avançados</button>
             </div>
           </div>
 
@@ -155,16 +163,17 @@
               </div>
             </div>
 
-            <div class="form-group type-picker-group">
-              <label>Tipo Primário</label>
-              <div class="type-picker" id="type1Picker" data-select="type1Select"></div>
-              <select id="type1Select" class="native-select-hidden" onchange="onTypeSelectChange()"></select>
-            </div>
-
-            <div class="form-group type-picker-group">
-              <label>Tipo Secundário</label>
-              <div class="type-picker" id="type2Picker" data-select="type2Select"></div>
-              <select id="type2Select" class="native-select-hidden" onchange="onTypeSelectChange()"></select>
+            <div class="row-2 type-pair">
+              <div class="form-group type-picker-group">
+                <label>Tipo Primário</label>
+                <div class="type-picker" id="type1Picker" data-select="type1Select"></div>
+                <select id="type1Select" class="native-select-hidden" onchange="onTypeSelectChange()"></select>
+              </div>
+              <div class="form-group type-picker-group">
+                <label>Tipo Secundário</label>
+                <div class="type-picker" id="type2Picker" data-select="type2Select"></div>
+                <select id="type2Select" class="native-select-hidden" onchange="onTypeSelectChange()"></select>
+              </div>
             </div>
 
             <div class="form-group type-picker-group">
@@ -175,10 +184,19 @@
           </div>
 
           <div class="card editor-stats">
-            <h2>Status Base, EVs, Habilidade, Item & Golpes</h2>
-            <div class="ev-summary">
-              <span>EVs totais: <strong id="evTotal">0</strong></span>
-              <span id="evCustomTag" class="ev-custom-tag">Custom &gt;510</span>
+            <div class="stats-block-head">
+              <h2>Status Base, EVs, Habilidade, Item & Golpes</h2>
+              <div class="ev-summary">
+                <span>EVs totais: <strong id="evTotal">0</strong></span>
+                <span id="evCustomTag" class="ev-custom-tag">Custom &gt;510</span>
+              </div>
+            </div>
+            <div class="stat-col-headers" aria-hidden="true">
+              <span></span>
+              <span>Base</span>
+              <span></span>
+              <span>Final</span>
+              <span>EVs</span>
             </div>
             <div id="statsContainer"></div>
 
@@ -209,7 +227,6 @@
 
             <div class="actions">
               <button type="button" class="btn-danger" onclick="resetSlot()">🗑️ Resetar Slot (?)</button>
-              <button type="button" class="btn-success" onclick="copyShowdownTeam()">📋 Copiar Time para Showdown</button>
             </div>
           </div>
         </div>
@@ -227,9 +244,99 @@
   <datalist id="itemsList"></datalist>
   <datalist id="movesList"></datalist>
 
+  <div class="twf-modal" id="advancedFiltersModal" hidden>
+    <div class="twf-modal-backdrop" data-modal-cancel="advanced"></div>
+    <div class="twf-modal-panel" role="dialog" aria-modal="true" aria-labelledby="advancedFiltersTitle">
+      <div class="twf-modal-head">
+        <h2 id="advancedFiltersTitle">Filtros Avançados</h2>
+        <button type="button" class="twf-modal-close" id="closeAdvancedFiltersBtn" aria-label="Fechar sem aplicar">×</button>
+      </div>
+      <div class="twf-modal-body">
+        <div class="adv-grid">
+          <div class="filter-group">
+            <label for="advMinBst">BST Mínimo:</label>
+            <input type="number" id="advMinBst" class="filter-num-md" value="0" min="0" max="1200" step="10" />
+          </div>
+          <div class="filter-group">
+            <label for="advMaxBst">BST Máximo:</label>
+            <input type="number" id="advMaxBst" class="filter-num-md" value="1200" min="0" max="1200" step="10" />
+          </div>
+          <div class="filter-group">
+            <label for="advStatKey">Status Mínimo:</label>
+            <select id="advStatKey">
+              <option value="">Nenhum</option>
+              <option value="hp">HP</option><option value="atk">Atk</option><option value="def">Def</option>
+              <option value="spa">SpA</option><option value="spd">SpD</option><option value="spe">Spe</option>
+            </select>
+            <input type="number" id="advStatVal" class="filter-num-sm" value="0" min="0" max="255" />
+          </div>
+        </div>
+
+        <label class="filter-check adv-gmax-toggle">
+          <input type="checkbox" id="advAllowGmax" />
+          Habilitar Gigantamax (bloqueado por padrão)
+        </label>
+
+        <div class="adv-block">
+          <div class="adv-block-title">Categorias especiais</div>
+          <div class="filter-row">
+            <label class="filter-check"><input type="checkbox" id="advLegend" checked /> Lendários (Restricted / Sub-legendary)</label>
+            <label class="filter-check"><input type="checkbox" id="advMythical" checked /> Míticos</label>
+            <label class="filter-check"><input type="checkbox" id="advUltraBeast" checked /> Ultra Beasts</label>
+            <label class="filter-check"><input type="checkbox" id="advParadox" checked /> Paradoxos</label>
+          </div>
+        </div>
+
+        <div class="adv-block">
+          <div class="adv-block-head">
+            <div class="adv-block-title">Comparadores de status</div>
+            <button type="button" class="btn-session" id="addStatCompareBtn">+ Condição</button>
+          </div>
+          <p class="adv-hint">Regras combinadas por AND. Ex.: Atk &gt; SpA. Condições incompletas são ignoradas.</p>
+          <div id="statCompareList" class="adv-rule-list"></div>
+        </div>
+
+        <div class="adv-block">
+          <div class="adv-block-head">
+            <div class="adv-block-title">Soma de status</div>
+            <button type="button" class="btn-session" id="addStatSumBtn">+ Fórmula</button>
+          </div>
+          <p class="adv-hint">Cada fórmula usa até 5 status. Slots em none são ignorados. Fórmulas ativas combinam por OR; o bloco de soma combina por AND com os demais filtros. Valor vazio deixa a regra inativa.</p>
+          <div id="statSumList" class="adv-rule-list"></div>
+          <div id="advSumFeedback" class="adv-feedback adv-sum-note" hidden></div>
+        </div>
+      </div>
+      <div class="twf-modal-foot">
+        <button type="button" class="btn-session" id="cancelAdvancedFiltersBtn">Cancelar</button>
+        <button type="button" class="btn-primary" id="applyAdvancedFiltersBtn">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="twf-modal" id="blockListModal" hidden>
+    <div class="twf-modal-backdrop" data-modal-cancel="block"></div>
+    <div class="twf-modal-panel twf-modal-panel-sm" role="dialog" aria-modal="true" aria-labelledby="blockListTitle">
+      <div class="twf-modal-head">
+        <h2 id="blockListTitle">Lista de Bloqueio</h2>
+        <button type="button" class="twf-modal-close" id="closeBlockListBtn" aria-label="Fechar">×</button>
+      </div>
+      <div class="twf-modal-body">
+        <div class="block-tabs" id="blockListTabs" role="tablist">
+          <button type="button" class="block-tab is-active" id="blockTabPoke" data-block-tab="poke" role="tab" aria-selected="true" aria-controls="blockListPoke">Pokémon</button>
+          <button type="button" class="block-tab" id="blockTabAbility" data-block-tab="ability" role="tab" aria-selected="false" aria-controls="blockListAbility">Habilidades</button>
+        </div>
+        <div id="blockListPoke" class="block-list" role="tabpanel" aria-labelledby="blockTabPoke"></div>
+        <div id="blockListAbility" class="block-list" role="tabpanel" aria-labelledby="blockTabAbility" hidden></div>
+      </div>
+      <div class="twf-modal-foot">
+        <button type="button" class="btn-session" id="closeBlockListFootBtn">Fechar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast">✅ Time copiado! Cole no "Import from text" do Pokémon Showdown.</div>
 
   <script src="descriptions.js"></script>
-  <script src="custom-builder.js?v=8"></script>
+  <script src="custom-builder.js?v=12"></script>
 </body>
 </html>
