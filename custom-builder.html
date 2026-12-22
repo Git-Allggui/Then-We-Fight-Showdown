@@ -4,202 +4,220 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Custom Teambuilder — Then We Fight</title>
-  <link rel="stylesheet" href="custom-builder.css?v=7" />
+  <link rel="stylesheet" href="custom-builder.css?v=8" />
 </head>
 <body>
+  <nav class="page-nav" id="pageNav" aria-label="Páginas Then We Fight">
+    <button type="button" class="nav-collapse-btn" id="navCollapseBtn" aria-expanded="true" aria-controls="pageNavLinks" title="Recolher seletor de páginas">▾</button>
+    <div class="page-nav-links" id="pageNavLinks">
+      <a href="./custom-builder.html" class="page-nav-link is-active" aria-current="page">🛠️ Teambuilder</a>
+      <a href="./battle-notes.html" class="page-nav-link">📝 Battle Notes</a>
+      <a href="./pokedex.html" class="page-nav-link">📘 Pokédex</a>
+    </div>
+  </nav>
+
   <div class="container">
-    <header>
+    <header class="page-header">
       <div>
         <h1>⚡ Custom Teambuilder — Then We Fight</h1>
-        <small style="color:#94a3b8;">Edite Tipos, Status Base, Habilidades, Itens e Golpes livremente</small>
+        <small class="page-subtitle">Edite Tipos, Status Base, Habilidades, Itens e Golpes livremente</small>
       </div>
-      <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <a href="index.html" style="background:#334155; color:#f8fafc; padding:10px 16px; border-radius:8px; text-decoration:none; font-weight:700; font-size:0.92rem;">🏠 Voltar ao Hub</a>
+      <div class="header-actions">
+        <a href="index.html" class="btn-hub">🏠 Voltar ao Hub</a>
         <button type="button" class="btn-success" onclick="copyShowdownTeam()">📋 Copiar Time para Showdown</button>
       </div>
     </header>
 
-    <div class="draft-box">
-      <div class="draft-session-bar">
-        <span>🎲 Rolls na Sessão: <strong id="sessionRollCount">0</strong></span>
-        <span>🚫 Bloqueados: <strong id="sessionBlockedCount">0</strong></span>
-        <button type="button" id="resetSessionBtn" onclick="resetDraftSession()">🔄 Nova Sessão</button>
-      </div>
-      <div class="draft-header">
-        <strong style="color:#38bdf8; font-size:1.1rem;">🎲 Roleta Then We Fight (Draft Independente)</strong>
-        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-          <label class="draft-qty">Qtd:
-            <input type="number" id="draftRollCount" value="3" min="1" max="10" oninput="updateDraftRollLabels()" />
-          </label>
-          <button type="button" class="btn-gold" id="rollPokeBtn" onclick="rollDraftPokemon()">🐾 Sortear 3 Pokémon</button>
-          <button type="button" class="btn-primary" id="rollAbilBtn" onclick="rollDraftAbilities()">⚡ Sortear 3 Habilidades</button>
+    <div class="workspace" id="workspace">
+      <aside class="team-dock" id="teamDock">
+        <div class="team-dock-toolbar">
+          <strong class="team-dock-title">Time</strong>
+          <button type="button" class="dock-collapse-btn" id="teamDockToggle" aria-expanded="true" title="Recolher dock do time">⟨</button>
         </div>
-      </div>
-
-      <div class="draft-filters">
-        <div class="filter-row">
-          <label class="filter-check"><input type="checkbox" id="fltNormal" checked /> Pokémon Normais</label>
-          <label class="filter-check"><input type="checkbox" id="fltLegend" checked /> Lendários / Míticos / UB / Paradox</label>
-          <label class="filter-check"><input type="checkbox" id="fltMega" checked /> Mega Evoluções</label>
-          <label class="filter-check"><input type="checkbox" id="fltFinalOnly" checked /> Apenas evoluções finais</label>
+        <div class="section-bar-header">
+          <span>⚔️ Titulares (6)</span>
         </div>
+        <div class="team-bar" id="teamBar"></div>
+        <div class="section-bar-header">
+          <span>🪑 Reservas (4)</span>
+        </div>
+        <div class="bench-bar" id="benchBar"></div>
+      </aside>
 
-        <div class="filter-row">
-          <div class="filter-group">
-            <label>Tipagem:</label>
-            <select id="fltType">
-              <option value="">Qualquer Tipo</option>
-              <option value="Normal">Normal</option><option value="Fire">Fire</option><option value="Water">Water</option>
-              <option value="Electric">Electric</option><option value="Grass">Grass</option><option value="Ice">Ice</option>
-              <option value="Fighting">Fighting</option><option value="Poison">Poison</option><option value="Ground">Ground</option>
-              <option value="Flying">Flying</option><option value="Psychic">Psychic</option><option value="Bug">Bug</option>
-              <option value="Rock">Rock</option><option value="Ghost">Ghost</option><option value="Dragon">Dragon</option>
-              <option value="Dark">Dark</option><option value="Steel">Steel</option><option value="Fairy">Fairy</option>
-            </select>
+      <button type="button" class="team-dock-mobile-btn" id="teamDockMobileBtn" aria-expanded="false" aria-controls="teamDock">⚔️ Time</button>
+      <div class="team-dock-backdrop" id="teamDockBackdrop" hidden></div>
+
+      <div class="workspace-main">
+        <div class="draft-box">
+          <div class="draft-session-bar">
+            <span>🎲 Rolls na Sessão: <strong id="sessionRollCount">0</strong></span>
+            <span>🚫 Bloqueados: <strong id="sessionBlockedCount">0</strong></span>
+            <button type="button" id="resetSessionBtn" onclick="resetDraftSession()">🔄 Nova Sessão</button>
+          </div>
+          <div class="draft-header">
+            <strong class="draft-title">🎲 Roleta Then We Fight (Draft Independente)</strong>
+            <div class="draft-header-actions">
+              <label class="draft-qty">Qtd:
+                <input type="number" id="draftRollCount" value="3" min="1" max="10" oninput="updateDraftRollLabels()" />
+              </label>
+              <button type="button" class="btn-gold" id="rollPokeBtn" onclick="rollDraftPokemon()">🐾 Sortear 3 Pokémon</button>
+              <button type="button" class="btn-primary" id="rollAbilBtn" onclick="rollDraftAbilities()">⚡ Sortear 3 Habilidades</button>
+            </div>
           </div>
 
-          <div class="filter-group">
-            <label>BST:</label>
-            <input type="number" id="fltMinBst" value="0" min="0" max="1200" step="10" style="width:72px;" />
-            <span>a</span>
-            <input type="number" id="fltMaxBst" value="1200" min="0" max="1200" step="10" style="width:76px;" />
+          <div class="draft-filters">
+            <div class="filter-row">
+              <label class="filter-check"><input type="checkbox" id="fltNormal" checked /> Pokémon Normais</label>
+              <label class="filter-check"><input type="checkbox" id="fltLegend" checked /> Lendários / Míticos / UB / Paradox</label>
+              <label class="filter-check"><input type="checkbox" id="fltMega" checked /> Mega Evoluções</label>
+              <label class="filter-check"><input type="checkbox" id="fltFinalOnly" checked /> Apenas evoluções finais</label>
+            </div>
+
+            <div class="filter-row">
+              <div class="filter-group">
+                <label>Tipagem:</label>
+                <select id="fltType">
+                  <option value="">Qualquer Tipo</option>
+                  <option value="Normal">Normal</option><option value="Fire">Fire</option><option value="Water">Water</option>
+                  <option value="Electric">Electric</option><option value="Grass">Grass</option><option value="Ice">Ice</option>
+                  <option value="Fighting">Fighting</option><option value="Poison">Poison</option><option value="Ground">Ground</option>
+                  <option value="Flying">Flying</option><option value="Psychic">Psychic</option><option value="Bug">Bug</option>
+                  <option value="Rock">Rock</option><option value="Ghost">Ghost</option><option value="Dragon">Dragon</option>
+                  <option value="Dark">Dark</option><option value="Steel">Steel</option><option value="Fairy">Fairy</option>
+                </select>
+              </div>
+
+              <div class="filter-group">
+                <label>BST:</label>
+                <input type="number" id="fltMinBst" class="filter-num-sm" value="0" min="0" max="1200" step="10" />
+                <span>a</span>
+                <input type="number" id="fltMaxBst" class="filter-num-md" value="1200" min="0" max="1200" step="10" />
+              </div>
+
+              <div class="filter-group">
+                <label>Status Mínimo:</label>
+                <select id="fltStatKey">
+                  <option value="">Nenhum</option>
+                  <option value="hp">HP</option><option value="atk">Atk</option><option value="def">Def</option>
+                  <option value="spa">SpA</option><option value="spd">SpD</option><option value="spe">Spe</option>
+                </select>
+                <input type="number" id="fltStatVal" class="filter-num-sm" value="0" min="0" max="255" />
+              </div>
+
+              <div class="filter-group">
+                <label>✨ Chance Shiny: 1 /</label>
+                <input type="number" id="fltShinyOdds" class="filter-num-lg" value="100" min="1" max="100000" />
+              </div>
+            </div>
           </div>
 
-          <div class="filter-group">
-            <label>Status Mínimo:</label>
-            <select id="fltStatKey">
-              <option value="">Nenhum</option>
-              <option value="hp">HP</option><option value="atk">Atk</option><option value="def">Def</option>
-              <option value="spa">SpA</option><option value="spd">SpD</option><option value="spe">Spe</option>
-            </select>
-            <input type="number" id="fltStatVal" value="0" min="0" max="255" style="width:70px;" />
-          </div>
-
-          <div class="filter-group">
-            <label>✨ Chance Shiny: 1 /</label>
-            <input type="number" id="fltShinyOdds" value="100" min="1" max="100000" style="width:80px;" />
-          </div>
-        </div>
-      </div>
-
-      <div id="draftResults" class="draft-stack" style="display:none; flex-direction:column;">
-        <div id="draftPokeBox" class="draft-section" style="display:none;">
-          <div class="draft-section-title">Escolha 1 Pokémon (Clique para aplicar no slot selecionado):</div>
-          <div id="draftPokeList" class="draft-list"></div>
-        </div>
-        <div id="draftAbilityBox" class="draft-section" style="display:none;">
-          <div class="draft-section-title">Escolha 1 Habilidade (Clique para aplicar no slot selecionado):</div>
-          <div id="draftAbilityList" class="draft-list"></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="section-bar-header">
-      <span>⚔️ Time Titular (6 Slots — Exportados para o Showdown)</span>
-    </div>
-    <div class="team-bar" id="teamBar"></div>
-
-    <div class="section-bar-header">
-      <span>🪑 Banco de Reservas (Modo Campeonato / Ban & Pick — Clique em "⬆ Mover p/ Titular" para trocar)</span>
-    </div>
-    <div class="bench-bar" id="benchBar"></div>
-    <div class="editor-grid">
-      <div class="card">
-        <h2>Identidade & Tipagem</h2>
-        <div class="sprite-box">
-          <img id="pokeSprite" src="https://pokemonshowdown.com" alt="Sprite" />
-          <div class="bst-badge" id="bstDisplay">BST Total: 0</div>
-          <label style="display:inline-flex; align-items:center; gap:6px; margin-top:8px; cursor:pointer; color:#facc15;">
-            <input type="checkbox" id="shinyInput" style="width:auto;" onchange="saveCurrentSlot()" /> ✨ Shiny
-          </label>
-        </div>
-
-        <div class="form-group">
-          <label>Espécie Base (Puxa Status/Tipos oficiais)</label>
-          <input id="speciesInput" list="speciesList" placeholder="Ex: Charizard" onchange="onSpeciesChange()" />
-        </div>
-
-        <div class="form-group">
-          <label>Apelido Opcional (Visual)</label>
-          <input id="nicknameInput" placeholder="Deixe vazio para usar o nome da espécie" oninput="saveCurrentSlot()" />
-        </div>
-
-        <div class="row-2 form-group">
-          <div>
-            <label>Tipo Primário</label>
-            <select id="type1Select" onchange="saveCurrentSlot()"></select>
-          </div>
-          <div>
-            <label>Tipo Secundário</label>
-            <select id="type2Select" onchange="saveCurrentSlot()"></select>
+          <div id="draftResults" class="draft-stack">
+            <div id="draftPokeBox" class="draft-section">
+              <div class="draft-section-title">Escolha 1 Pokémon (Clique para aplicar no slot selecionado):</div>
+              <div id="draftPokeList" class="draft-list"></div>
+            </div>
+            <div id="draftAbilityBox" class="draft-section">
+              <div class="draft-section-title">Escolha 1 Habilidade (Clique para aplicar no slot selecionado):</div>
+              <div id="draftAbilityList" class="draft-list"></div>
+            </div>
           </div>
         </div>
 
-        <div class="row-2 form-group">
-          <div>
-            <label>Nível</label>
-            <input type="number" id="levelInput" value="50" min="1" max="100" oninput="renderStats(); saveCurrentSlot();" />
+        <div class="editor-grid">
+          <div class="card editor-identity">
+            <h2>Identidade & Tipagem</h2>
+            <div class="sprite-box">
+              <img id="pokeSprite" src="https://play.pokemonshowdown.com/sprites/gen5/0.png" alt="Sprite" />
+              <div class="bst-badge" id="bstDisplay">BST Total: 0</div>
+              <label class="shiny-toggle">
+                <input type="checkbox" id="shinyInput" onchange="saveCurrentSlot()" /> ✨ Shiny
+              </label>
+            </div>
 
+            <div class="form-group">
+              <label for="speciesInput">Espécie Base (Puxa Status/Tipos oficiais)</label>
+              <input id="speciesInput" list="speciesList" placeholder="Ex: Charizard" onchange="onSpeciesChange()" />
+            </div>
+
+            <div class="form-group">
+              <label for="nicknameInput">Apelido Opcional (Visual)</label>
+              <input id="nicknameInput" placeholder="Deixe vazio para usar o nome da espécie" oninput="saveCurrentSlot()" />
+            </div>
+
+            <div class="row-2 form-group">
+              <div>
+                <label for="levelInput">Nível</label>
+                <input type="number" id="levelInput" value="50" min="1" max="100" oninput="renderStats(); saveCurrentSlot();" />
+              </div>
+              <div>
+                <label for="natureSelect">Natureza</label>
+                <select id="natureSelect" onchange="renderStats(); saveCurrentSlot();"></select>
+              </div>
+            </div>
+
+            <div class="form-group type-picker-group">
+              <label>Tipo Primário</label>
+              <div class="type-picker" id="type1Picker" data-select="type1Select"></div>
+              <select id="type1Select" class="native-select-hidden" onchange="onTypeSelectChange()"></select>
+            </div>
+
+            <div class="form-group type-picker-group">
+              <label>Tipo Secundário</label>
+              <div class="type-picker" id="type2Picker" data-select="type2Select"></div>
+              <select id="type2Select" class="native-select-hidden" onchange="onTypeSelectChange()"></select>
+            </div>
+
+            <div class="form-group type-picker-group">
+              <label>Tera Type</label>
+              <div class="type-picker" id="teraPicker" data-select="teraSelect" data-emoji="1"></div>
+              <select id="teraSelect" class="native-select-hidden" onchange="onTypeSelectChange()"></select>
+            </div>
           </div>
-          <div>
-            <label>Tera Type</label>
-            <select id="teraSelect" onchange="saveCurrentSlot()"></select>
+
+          <div class="card editor-stats">
+            <h2>Status Base, EVs, Habilidade, Item & Golpes</h2>
+            <div class="ev-summary">
+              <span>EVs totais: <strong id="evTotal">0</strong></span>
+              <span id="evCustomTag" class="ev-custom-tag">Custom &gt;510</span>
+            </div>
+            <div id="statsContainer"></div>
+
+            <div class="long-select-box ability-box">
+              <label class="long-select-label ability-label" for="abilityInput">⚡ Habilidade (Qualquer uma)</label>
+              <input id="abilityInput" class="long-centered-input" list="abilitiesList" placeholder="Digite ou selecione a habilidade..." oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
+              <div id="abilityDescBox" class="long-desc-box ability-desc"></div>
+            </div>
+
+            <div class="long-select-box item-box">
+              <label class="long-select-label item-label" for="itemInput">🎒 Item Segurado</label>
+              <div class="item-input-row">
+                <span id="itemSprite" aria-hidden="true"></span>
+                <input id="itemInput" class="long-centered-input" list="itemsList" placeholder="Digite ou selecione o item..." oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
+              </div>
+              <div id="itemDescBox" class="long-desc-box item-desc"></div>
+            </div>
+
+            <div class="form-group moves-block">
+              <label>Golpes (4 slots livres)</label>
+              <div class="moves-grid">
+                <input id="move1" class="move-input" list="movesList" placeholder="Golpe 1" oninput="saveCurrentSlot()" />
+                <input id="move2" class="move-input" list="movesList" placeholder="Golpe 2" oninput="saveCurrentSlot()" />
+                <input id="move3" class="move-input" list="movesList" placeholder="Golpe 3" oninput="saveCurrentSlot()" />
+                <input id="move4" class="move-input" list="movesList" placeholder="Golpe 4" oninput="saveCurrentSlot()" />
+              </div>
+            </div>
+
+            <div class="actions">
+              <button type="button" class="btn-danger" onclick="resetSlot()">🗑️ Resetar Slot (?)</button>
+              <button type="button" class="btn-success" onclick="copyShowdownTeam()">📋 Copiar Time para Showdown</button>
+            </div>
           </div>
         </div>
 
-                <div class="form-group">
-          <label>Natureza</label>
-          <select id="natureSelect" onchange="renderStats(); saveCurrentSlot();"></select>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Status Base, EVs, Habilidade, Item & Golpes</h2>
-        <div id="statsContainer"></div>
-
-        <div class="form-group" style="margin-top:14px;">
-          <label>EVs (0 a 252 por status)</label>
-          <div style="display:grid; grid-template-columns: repeat(6, 1fr); gap:8px;">
-            <div><span class="mini-label">HP</span><input type="number" id="ev_hp" min="0" max="252" value="0" oninput="onEvInput('hp', this.value)" /></div>
-            <div><span class="mini-label">Atk</span><input type="number" id="ev_atk" min="0" max="252" value="0" oninput="onEvInput('atk', this.value)" /></div>
-            <div><span class="mini-label">Def</span><input type="number" id="ev_def" min="0" max="252" value="0" oninput="onEvInput('def', this.value)" /></div>
-            <div><span class="mini-label">SpA</span><input type="number" id="ev_spa" min="0" max="252" value="0" oninput="onEvInput('spa', this.value)" /></div>
-            <div><span class="mini-label">SpD</span><input type="number" id="ev_spd" min="0" max="252" value="0" oninput="onEvInput('spd', this.value)" /></div>
-            <div><span class="mini-label">Spe</span><input type="number" id="ev_spe" min="0" max="252" value="0" oninput="onEvInput('spe', this.value)" /></div>
-          </div>
-        </div>
-
-        <div class="long-select-box" style="margin-top:16px;">
-          <label style="text-align:center; color:#38bdf8; font-size:0.9rem;">⚡ Habilidade (Qualquer uma)</label>
-          <input id="abilityInput" class="long-centered-input" list="abilitiesList" placeholder="Digite ou selecione a habilidade..." oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
-          <div id="abilityDescBox" class="long-desc-box" style="display:none;"></div>
-        </div>
-
-        <div class="long-select-box" style="margin-top:12px;">
-          <label style="text-align:center; color:#f59e0b; font-size:0.9rem;">🎒 Item Segurado</label>
-          <div style="display:flex; align-items:center; justify-content:center; gap:10px; width:100%;">
-            <span id="itemSprite" style="width:24px; height:24px; display:none; flex-shrink:0; image-rendering:pixelated; transform:scale(1.4);"></span>
-            <input id="itemInput" class="long-centered-input" list="itemsList" placeholder="Digite ou selecione o item..." oninput="saveCurrentSlot()" onchange="saveCurrentSlot()" />
-          </div>
-          <div id="itemDescBox" class="long-desc-box" style="display:none;"></div>
-        </div>
-
-
-
-        <div class="form-group">
-          <label>Golpes (4 slots livres)</label>
-          <div class="moves-grid">
-            <input id="move1" list="movesList" placeholder="Golpe 1" oninput="saveCurrentSlot()" />
-            <input id="move2" list="movesList" placeholder="Golpe 2" oninput="saveCurrentSlot()" />
-            <input id="move3" list="movesList" placeholder="Golpe 3" oninput="saveCurrentSlot()" />
-            <input id="move4" list="movesList" placeholder="Golpe 4" oninput="saveCurrentSlot()" />
-          </div>
-        </div>
-
-        <div class="actions">
-          <button type="button" class="btn-danger" onclick="resetSlot()">🗑️ Resetar Slot (?)</button>
-          <button type="button" class="btn-success" onclick="copyShowdownTeam()">📋 Copiar Time para Showdown</button>
-        </div>
+        <section class="card move-details-panel" id="moveDetailsPanel">
+          <h2>Detalhes dos Golpes</h2>
+          <div class="move-details-grid" id="moveDetailsGrid"></div>
+        </section>
       </div>
     </div>
   </div>
@@ -212,7 +230,6 @@
   <div class="toast" id="toast">✅ Time copiado! Cole no "Import from text" do Pokémon Showdown.</div>
 
   <script src="descriptions.js"></script>
-
-  <script src="custom-builder.js?v=7"></script>
+  <script src="custom-builder.js?v=8"></script>
 </body>
 </html>

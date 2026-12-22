@@ -1,4 +1,9 @@
 const TYPES = ["Normal","Fire","Water","Electric","Grass","Ice","Fighting","Poison","Ground","Flying","Psychic","Bug","Rock","Ghost","Dragon","Dark","Steel","Fairy"];
+const TYPE_EMOJIS = {
+  Normal: '⚪', Fire: '🔥', Water: '💧', Electric: '⚡', Grass: '🌿', Ice: '❄️',
+  Fighting: '🥊', Poison: '☠️', Ground: '🏜️', Flying: '🌪️', Psychic: '🔮', Bug: '🐞',
+  Rock: '🪨', Ghost: '👻', Dragon: '🐉', Dark: '🌑', Steel: '⚙️', Fairy: '✨'
+};
 const NATURES = {
   Hardy: [null, null], Lonely: ['atk', 'def'], Brave: ['atk', 'spe'], Adamant: ['atk', 'spa'], Naughty: ['atk', 'spd'],
   Bold: ['def', 'atk'], Docile: [null, null], Relaxed: ['def', 'spe'], Impish: ['def', 'spa'], Lax: ['def', 'spd'],
@@ -12,6 +17,8 @@ const STAT_KEYS = [
 ];
 
 const QUESTION_SPRITE = 'https://play.' + 'pokemonshowdown.com' + '/sprites/gen5/0.png';
+const TEAM_STORAGE_PRIMARY = 'customFusionTeamV3';
+const TEAM_STORAGE_FALLBACK = 'customFusionTeamV4';
 
 let pokedexData = {};
 let activeSlot = 0;
@@ -39,22 +46,145 @@ function defaultSlot(species, type1, type2, stats, ability, item, moves) {
   };
 }
 
+function normalizeSlot(slot) {
+  const base = emptySlot();
+  if (!slot || typeof slot !== 'object') return base;
+  const moves = Array.isArray(slot.moves) ? slot.moves : [];
+  return {
+    ...base,
+    ...slot,
+    stats: { ...base.stats, ...(slot.stats || {}) },
+    evs: { ...base.evs, ...(slot.evs || {}) },
+    moves: [moves[0] || '', moves[1] || '', moves[2] || '', moves[3] || ''],
+    shiny: Boolean(slot.shiny)
+  };
+}
 
-let savedTeam = JSON.parse(localStorage.getItem('customFusionTeamV3'));
-let team = savedTeam && savedTeam.length === 10 ? savedTeam : [
-  defaultSlot('Charizard', 'Fire', 'Flying', { hp: 78, atk: 84, def: 78, spa: 109, spd: 85, spe: 100 }, 'Blaze', 'Heavy-Duty Boots', ['Flamethrower', 'Air Slash', 'Roost', 'Dragon Pulse']),
-  defaultSlot('Blastoise', 'Water', '', { hp: 79, atk: 83, def: 100, spa: 85, spd: 105, spe: 78 }, 'Torrent', 'Leftovers', ['Surf', 'Ice Beam', 'Rapid Spin', 'Dark Pulse']),
-  defaultSlot('Venusaur', 'Grass', 'Poison', { hp: 80, atk: 82, def: 83, spa: 100, spd: 100, spe: 80 }, 'Overgrow', 'Black Sludge', ['Giga Drain', 'Sludge Bomb', 'Earth Power', 'Synthesis']),
-  defaultSlot('Pikachu', 'Electric', '', { hp: 35, atk: 55, def: 40, spa: 50, spd: 50, spe: 90 }, 'Static', 'Light Ball', ['Thunderbolt', 'Volt Tackle', 'Surf', 'Quick Attack']),
-  defaultSlot('Gengar', 'Ghost', 'Poison', { hp: 60, atk: 65, def: 60, spa: 130, spd: 75, spe: 110 }, 'Cursed Body', 'Focus Sash', ['Shadow Ball', 'Sludge Wave', 'Focus Blast', 'Nasty Plot']),
-  defaultSlot('Dragonite', 'Dragon', 'Flying', { hp: 91, atk: 134, def: 95, spa: 100, spd: 100, spe: 80 }, 'Multiscale', 'Lum Berry', ['Dragon Dance', 'Outrage', 'Extreme Speed', 'Earthquake']),
-  emptySlot(), emptySlot(), emptySlot(), emptySlot()
-];
+function parseStoredTeam(key) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || 'null');
+    if (Array.isArray(raw) && raw.length === 10) return raw.map(normalizeSlot);
+  } catch (e) {}
+  return null;
+}
+
+function loadSavedTeam() {
+  return parseStoredTeam(TEAM_STORAGE_PRIMARY) || parseStoredTeam(TEAM_STORAGE_FALLBACK);
+}
+
+function defaultTeam() {
+  return [
+    defaultSlot('Charizard', 'Fire', 'Flying', { hp: 78, atk: 84, def: 78, spa: 109, spd: 85, spe: 100 }, 'Blaze', 'Heavy-Duty Boots', ['Flamethrower', 'Air Slash', 'Roost', 'Dragon Pulse']),
+    defaultSlot('Blastoise', 'Water', '', { hp: 79, atk: 83, def: 100, spa: 85, spd: 105, spe: 78 }, 'Torrent', 'Leftovers', ['Surf', 'Ice Beam', 'Rapid Spin', 'Dark Pulse']),
+    defaultSlot('Venusaur', 'Grass', 'Poison', { hp: 80, atk: 82, def: 83, spa: 100, spd: 100, spe: 80 }, 'Overgrow', 'Black Sludge', ['Giga Drain', 'Sludge Bomb', 'Earth Power', 'Synthesis']),
+    defaultSlot('Pikachu', 'Electric', '', { hp: 35, atk: 55, def: 40, spa: 50, spd: 50, spe: 90 }, 'Static', 'Light Ball', ['Thunderbolt', 'Volt Tackle', 'Surf', 'Quick Attack']),
+    defaultSlot('Gengar', 'Ghost', 'Poison', { hp: 60, atk: 65, def: 60, spa: 130, spd: 75, spe: 110 }, 'Cursed Body', 'Focus Sash', ['Shadow Ball', 'Sludge Wave', 'Focus Blast', 'Nasty Plot']),
+    defaultSlot('Dragonite', 'Dragon', 'Flying', { hp: 91, atk: 134, def: 95, spa: 100, spd: 100, spe: 80 }, 'Multiscale', 'Lum Berry', ['Dragon Dance', 'Outrage', 'Extreme Speed', 'Earthquake']),
+    emptySlot(), emptySlot(), emptySlot(), emptySlot()
+  ];
+}
+
+let savedTeam = loadSavedTeam();
+let team = savedTeam || defaultTeam();
+
+function readUiFlag(key) {
+  return localStorage.getItem(key) === '1';
+}
+
+function writeUiFlag(key, on) {
+  localStorage.setItem(key, on ? '1' : '0');
+}
+
+function updateStickyOffsets() {
+  const nav = document.getElementById('pageNav');
+  const height = nav ? Math.ceil(nav.getBoundingClientRect().height) : 48;
+  document.documentElement.style.setProperty('--nav-h', height + 'px');
+}
+
+function applyNavCollapsed(collapsed) {
+  const nav = document.getElementById('pageNav');
+  const btn = document.getElementById('navCollapseBtn');
+  if (!nav || !btn) return;
+  nav.classList.toggle('is-collapsed', collapsed);
+  btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  btn.textContent = collapsed ? '▸' : '▾';
+  btn.title = collapsed ? 'Expandir seletor de páginas' : 'Recolher seletor de páginas';
+  writeUiFlag('twfNavCollapsed', collapsed);
+  updateStickyOffsets();
+}
+
+function applyDockCollapsed(collapsed) {
+  const workspace = document.getElementById('workspace');
+  const btn = document.getElementById('teamDockToggle');
+  if (!workspace) return;
+  workspace.classList.toggle('dock-collapsed', collapsed);
+  if (btn) {
+    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    btn.textContent = collapsed ? '⟩' : '⟨';
+    btn.title = collapsed ? 'Expandir dock do time' : 'Recolher dock do time';
+  }
+  writeUiFlag('twfTeamDockCollapsed', collapsed);
+}
+
+function setMobileDockOpen(open) {
+  const dock = document.getElementById('teamDock');
+  const btn = document.getElementById('teamDockMobileBtn');
+  const backdrop = document.getElementById('teamDockBackdrop');
+  if (!dock) return;
+  dock.classList.toggle('is-open', open);
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (backdrop) backdrop.hidden = !open;
+}
+
+function initUiChrome() {
+  applyNavCollapsed(readUiFlag('twfNavCollapsed'));
+  applyDockCollapsed(readUiFlag('twfTeamDockCollapsed'));
+  updateStickyOffsets();
+
+  const navBtn = document.getElementById('navCollapseBtn');
+  if (navBtn) {
+    navBtn.addEventListener('click', () => {
+      applyNavCollapsed(!document.getElementById('pageNav').classList.contains('is-collapsed'));
+    });
+  }
+
+  const dockBtn = document.getElementById('teamDockToggle');
+  if (dockBtn) {
+    dockBtn.addEventListener('click', () => {
+      applyDockCollapsed(!document.getElementById('workspace').classList.contains('dock-collapsed'));
+    });
+  }
+
+  const mobileBtn = document.getElementById('teamDockMobileBtn');
+  if (mobileBtn) {
+    mobileBtn.addEventListener('click', () => {
+      const dock = document.getElementById('teamDock');
+      setMobileDockOpen(!dock.classList.contains('is-open'));
+    });
+  }
+
+  const backdrop = document.getElementById('teamDockBackdrop');
+  if (backdrop) backdrop.addEventListener('click', () => setMobileDockOpen(false));
+
+  window.addEventListener('resize', updateStickyOffsets);
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('.type-picker')) closeAllTypePickers();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      closeAllTypePickers();
+      setMobileDockOpen(false);
+    }
+  });
+}
 
 async function init() {
+  persist();
+  initUiChrome();
   loadDraftSession();
   updateDraftRollLabels();
   populateSelects();
+  buildTypePickers();
   buildStatRows();
   renderTeamBar();
   loadSlotToEditor(0);
@@ -72,12 +202,6 @@ function populateSelects() {
   noneOpt.textContent = '(Nenhum)';
   t2.appendChild(noneOpt);
 
-    const TYPE_EMOJIS = {
-    Normal: '⚪', Fire: '🔥', Water: '💧', Electric: '⚡', Grass: '🌿', Ice: '❄️',
-    Fighting: '🥊', Poison: '☠️', Ground: '🏜️', Flying: '🌪️', Psychic: '🔮', Bug: '🐞',
-    Rock: '🪨', Ghost: '👻', Dragon: '🐉', Dark: '🌑', Steel: '⚙️', Fairy: '✨'
-  };
-
   TYPES.forEach(t => {
     [t1, t2].forEach(sel => {
       const opt = document.createElement('option');
@@ -91,7 +215,6 @@ function populateSelects() {
     tera.appendChild(teraOpt);
   });
 
-
   Object.entries(NATURES).forEach(([name, [up, down]]) => {
     const suffix = up ? ' (+' + up.toUpperCase() + ', -' + down.toUpperCase() + ')' : ' (Neutra)';
     const opt = document.createElement('option');
@@ -100,6 +223,97 @@ function populateSelects() {
     nat.appendChild(opt);
   });
 }
+
+function closeAllTypePickers() {
+  document.querySelectorAll('.type-picker.is-open').forEach(el => el.classList.remove('is-open'));
+}
+
+function typePickerCaption(value, useEmoji, allowEmpty) {
+  if (!value) return allowEmpty ? '(Nenhum)' : 'Normal';
+  return (useEmoji ? ((TYPE_EMOJIS[value] || '') + ' ') : '') + value;
+}
+
+function renderTypePickerButton(picker, value, useEmoji, allowEmpty) {
+  const btn = picker.querySelector('.type-picker-btn');
+  if (!btn) return;
+  if (!value && allowEmpty) {
+    btn.innerHTML = '<span class="type-pill is-empty">(Nenhum)</span><span>▾</span>';
+    return;
+  }
+  const type = value || 'Normal';
+  const caption = typePickerCaption(type, useEmoji, allowEmpty);
+  btn.innerHTML = '<span class="type-badge type-' + type + '">' + caption + '</span><span>▾</span>';
+}
+
+function syncTypePickers() {
+  [
+    { pickerId: 'type1Picker', selectId: 'type1Select', allowEmpty: false },
+    { pickerId: 'type2Picker', selectId: 'type2Select', allowEmpty: true },
+    { pickerId: 'teraPicker', selectId: 'teraSelect', allowEmpty: false }
+  ].forEach(cfg => {
+    const picker = document.getElementById(cfg.pickerId);
+    const select = document.getElementById(cfg.selectId);
+    if (!picker || !select) return;
+    const useEmoji = picker.dataset.emoji === '1';
+    renderTypePickerButton(picker, select.value, useEmoji, cfg.allowEmpty);
+    picker.querySelectorAll('.type-pill').forEach(pill => {
+      pill.classList.toggle('is-selected', pill.dataset.value === select.value);
+    });
+  });
+}
+
+function buildTypePickers() {
+  [
+    { pickerId: 'type1Picker', selectId: 'type1Select', allowEmpty: false },
+    { pickerId: 'type2Picker', selectId: 'type2Select', allowEmpty: true },
+    { pickerId: 'teraPicker', selectId: 'teraSelect', allowEmpty: false }
+  ].forEach(cfg => {
+    const picker = document.getElementById(cfg.pickerId);
+    const select = document.getElementById(cfg.selectId);
+    if (!picker || !select) return;
+    const useEmoji = picker.dataset.emoji === '1';
+    picker.innerHTML = '';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'type-picker-btn';
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const willOpen = !picker.classList.contains('is-open');
+      closeAllTypePickers();
+      picker.classList.toggle('is-open', willOpen);
+    });
+
+    const menu = document.createElement('div');
+    menu.className = 'type-picker-menu';
+
+    const values = cfg.allowEmpty ? ['', ...TYPES] : TYPES.slice();
+    values.forEach(type => {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'type-pill' + (type ? ' type-' + type : ' is-empty');
+      pill.dataset.value = type;
+      pill.textContent = type ? typePickerCaption(type, useEmoji, cfg.allowEmpty) : '(Nenhum)';
+      pill.addEventListener('click', (event) => {
+        event.stopPropagation();
+        select.value = type;
+        picker.classList.remove('is-open');
+        onTypeSelectChange();
+      });
+      menu.appendChild(pill);
+    });
+
+    picker.append(btn, menu);
+  });
+  syncTypePickers();
+}
+
+function onTypeSelectChange() {
+  saveCurrentSlot();
+  renderStats();
+  syncTypePickers();
+}
+
 function buildStatRows() {
   const container = document.getElementById('statsContainer');
   container.innerHTML = '';
@@ -127,12 +341,22 @@ function buildStatRows() {
     barFill.style.width = '0%';
     barBg.appendChild(barFill);
 
+    const evInp = document.createElement('input');
+    evInp.type = 'number';
+    evInp.id = 'ev_' + s.key;
+    evInp.min = 0;
+    evInp.max = 252;
+    evInp.value = 0;
+    evInp.title = 'EV ' + s.label;
+    evInp.setAttribute('aria-label', 'EV ' + s.label);
+    evInp.oninput = () => onEvInput(s.key, evInp.value);
+
     const fin = document.createElement('div');
     fin.className = 'stat-final';
     fin.id = 'final_' + s.key;
     fin.textContent = '0';
 
-    row.append(lbl, inp, barBg, fin);
+    row.append(lbl, inp, barBg, evInp, fin);
     container.appendChild(row);
   });
 }
@@ -159,13 +383,35 @@ function injectDataScript(relativePath) {
   });
 }
 
+async function loadMovesText() {
+  if (window.MovesText || window.BattleMovedexText) return;
+  const urls = [
+    'https://play.pokemonshowdown.com/data/text/moves.js',
+    'https://cdn.jsdelivr.net/npm/pokemon-showdown/dist/data/text/moves.js',
+    'https://unpkg.com/pokemon-showdown/dist/data/text/moves.js'
+  ];
+  for (const url of urls) {
+    try {
+      const src = await fetch(url).then(res => (res.ok ? res.text() : ''));
+      if (!src) continue;
+      const module = { exports: {} };
+      const runner = new Function('module', 'exports', 'require', src + '\nreturn module.exports;');
+      const exported = runner(module, module.exports, function () { return {}; }) || {};
+      const table = exported.MovesText || exported.BattleMovedexText || module.exports.MovesText;
+      if (table && typeof table === 'object') {
+        window.MovesText = table;
+        return;
+      }
+    } catch (e) {}
+  }
+}
+
 async function loadAllShowdownScripts() {
   const files = ['pokedex.js', 'abilities.js', 'moves.js', 'items.js', 'text.js', 'text/abilities.js', 'text/items.js'];
   for (const f of files) {
     await injectDataScript(f);
   }
-
-
+  await loadMovesText();
 
   if (window.BattlePokedex) {
     pokedexData = window.BattlePokedex;
@@ -188,8 +434,11 @@ async function loadAllShowdownScripts() {
   if (team[activeSlot]) {
     updateAbilityDescription(team[activeSlot].ability);
     updateItemDescription(team[activeSlot].item);
+    applyMoveTypeStyles();
+    renderMoveDetails();
   }
 }
+
 function onSpeciesChange() {
   const name = document.getElementById('speciesInput').value.trim();
   if (!name) {
@@ -221,9 +470,15 @@ function onStatInput(key, val) {
 }
 
 function onEvInput(key, val) {
+  if (!team[activeSlot].evs) team[activeSlot].evs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
   team[activeSlot].evs[key] = Math.max(0, Math.min(252, parseInt(val, 10) || 0));
   renderStats();
   persist();
+}
+
+function evTotal(evs) {
+  const src = evs || {};
+  return STAT_KEYS.reduce((sum, s) => sum + (src[s.key] || 0), 0);
 }
 
 function renderStats() {
@@ -262,6 +517,12 @@ function renderStats() {
     document.getElementById('final_' + s.key).textContent = finalVal;
   });
   document.getElementById('bstDisplay').textContent = 'BST Total: ' + bst;
+
+  const total = evTotal(p.evs);
+  const totalEl = document.getElementById('evTotal');
+  const tagEl = document.getElementById('evCustomTag');
+  if (totalEl) totalEl.textContent = String(total);
+  if (tagEl) tagEl.classList.toggle('is-visible', total > 510);
 }
 
 function getSpriteUrl(speciesName, isShiny = false) {
@@ -286,19 +547,27 @@ function getBestDesc(textEntry) {
   return fallbackKey ? textEntry[fallbackKey] : '';
 }
 
+function setDescBox(box, text) {
+  if (!box) return;
+  if (text) {
+    box.textContent = text;
+    box.classList.add('is-visible');
+  } else {
+    box.textContent = '';
+    box.classList.remove('is-visible');
+  }
+}
+
 function updateAbilityDescription(abilityName) {
   const box = document.getElementById('abilityDescBox');
-  if (!box) return;
-  if (!abilityName) { box.style.display = 'none'; return; }
+  if (!abilityName) {
+    setDescBox(box, '');
+    return;
+  }
   const key = abilityName.toLowerCase().replace(/[^a-z0-9]/g, '');
   const entry = (window.AbilitiesText && window.AbilitiesText[key]) || (window.BattleText && window.BattleText[key]) || {};
   const desc = getBestDesc(entry);
-  if (desc) {
-    box.textContent = '⚡ ' + desc;
-    box.style.display = 'block';
-  } else {
-    box.style.display = 'none';
-  }
+  setDescBox(box, desc ? '⚡ ' + desc : '');
 }
 
 function updateItemDescription(itemName) {
@@ -306,8 +575,8 @@ function updateItemDescription(itemName) {
   const spriteEl = document.getElementById('itemSprite');
 
   if (!itemName) {
-    if (box) box.style.display = 'none';
-    if (spriteEl) spriteEl.style.display = 'none';
+    setDescBox(box, '');
+    if (spriteEl) spriteEl.classList.remove('is-visible');
     return;
   }
 
@@ -320,27 +589,86 @@ function updateItemDescription(itemName) {
       const x = -(spritenum % 16) * 24;
       const y = -Math.floor(spritenum / 16) * 24;
       spriteEl.style.backgroundImage = 'url("https://play.pokemonshowdown.com/sprites/itemicons-sheet.png")';
-      spriteEl.style.backgroundRepeat = 'no-repeat';
       spriteEl.style.backgroundPosition = x + 'px ' + y + 'px';
-      spriteEl.style.display = 'inline-block';
+      spriteEl.classList.add('is-visible');
     } else {
-      spriteEl.style.display = 'none';
+      spriteEl.classList.remove('is-visible');
     }
   }
 
-  if (!box) return;
   const entry = (window.ItemsText && window.ItemsText[key]) || (window.BattleText && window.BattleText[key]) || {};
   const desc = getBestDesc(entry);
-  if (desc) {
-    box.textContent = '🎒 ' + desc;
-    box.style.display = 'block';
-  } else {
-    box.style.display = 'none';
+  setDescBox(box, desc ? '🎒 ' + desc : '');
+}
+
+function findMoveEntry(name) {
+  if (!name) return null;
+  const dex = window.BattleMovedex || {};
+  const key = dexId(name);
+  if (dex[key]) return dex[key];
+  return Object.values(dex).find(move => move && move.name && dexId(move.name) === key) || null;
+}
+
+function getMoveDesc(move) {
+  if (!move) return '';
+  const key = dexId(move.name);
+  const tables = [window.MovesText, window.BattleMovedexText, window.BattleText];
+  for (const table of tables) {
+    if (table && table[key]) {
+      const desc = getBestDesc(table[key]);
+      if (desc) return desc;
+    }
+  }
+  return getBestDesc(move);
+}
+
+function applyMoveTypeStyles() {
+  for (let i = 1; i <= 4; i++) {
+    const input = document.getElementById('move' + i);
+    if (!input) continue;
+    const move = findMoveEntry(input.value.trim());
+    if (move && move.type) input.dataset.type = move.type;
+    else delete input.dataset.type;
   }
 }
 
+function formatMoveAccuracy(move) {
+  if (!move) return '—';
+  if (move.accuracy === true) return '—';
+  return String(move.accuracy);
+}
 
-
+function renderMoveDetails() {
+  const grid = document.getElementById('moveDetailsGrid');
+  if (!grid) return;
+  const names = [1, 2, 3, 4].map(i => (document.getElementById('move' + i)?.value || '').trim());
+  grid.innerHTML = names.map((name, idx) => {
+    if (!name) {
+      return '<article class="move-detail-card is-empty"><div class="move-detail-name">Golpe ' + (idx + 1) + '</div><div class="move-detail-desc">Nenhum golpe selecionado.</div></article>';
+    }
+    const move = findMoveEntry(name);
+    if (!move) {
+      return '<article class="move-detail-card"><div class="move-detail-name">' + name + '</div><div class="move-detail-desc">Aguardando dados de window.BattleMovedex.</div></article>';
+    }
+    const desc = getMoveDesc(move) || 'Sem descrição disponível.';
+    const type = move.type || 'Normal';
+    return `
+      <article class="move-detail-card">
+        <div class="move-detail-head">
+          <div class="move-detail-name">${escapeHtml(move.name || name)}</div>
+          <span class="type-badge type-${type}">${escapeHtml(type)}</span>
+        </div>
+        <div class="move-detail-meta">
+          <span>Cat: <strong>${escapeHtml(move.category || '—')}</strong></span>
+          <span>Power: <strong>${escapeHtml(move.basePower || '—')}</strong></span>
+          <span>Acc: <strong>${escapeHtml(formatMoveAccuracy(move))}</strong></span>
+          <span>PP: <strong>${escapeHtml(move.pp || '—')}</strong></span>
+        </div>
+        <div class="move-detail-desc">${escapeHtml(desc)}</div>
+      </article>
+    `;
+  }).join('');
+}
 
 function loadSlotToEditor(idx) {
   activeSlot = idx;
@@ -368,8 +696,12 @@ function loadSlotToEditor(idx) {
 
   updateAbilityDescription(p.ability);
   updateItemDescription(p.item);
+  syncTypePickers();
+  applyMoveTypeStyles();
+  renderMoveDetails();
   renderStats();
   renderTeamBar();
+  if (window.matchMedia('(max-width: 1099px)').matches) setMobileDockOpen(false);
 }
 
 function saveCurrentSlot() {
@@ -378,7 +710,7 @@ function saveCurrentSlot() {
   p.nickname = document.getElementById('nicknameInput').value.trim();
   p.type1 = document.getElementById('type1Select').value;
   p.type2 = document.getElementById('type2Select').value;
-  p.level = parseInt(document.getElementById('levelInput').value, 10) || 50;
+  p.level = Math.max(1, Math.min(100, parseInt(document.getElementById('levelInput').value, 10) || 50));
   p.tera = document.getElementById('teraSelect').value;
   p.nature = document.getElementById('natureSelect').value;
   p.ability = document.getElementById('abilityInput').value.trim();
@@ -399,8 +731,16 @@ function saveCurrentSlot() {
 
   updateAbilityDescription(p.ability);
   updateItemDescription(p.item);
+  syncTypePickers();
+  applyMoveTypeStyles();
+  renderMoveDetails();
   persist();
   renderTeamBar();
+}
+
+function slotBst(p) {
+  const s = (p && p.stats) || {};
+  return (s.hp || 0) + (s.atk || 0) + (s.def || 0) + (s.spa || 0) + (s.spd || 0) + (s.spe || 0);
 }
 
 function createSlotCard(p, idx, isBench) {
@@ -412,11 +752,14 @@ function createSlotCard(p, idx, isBench) {
   img.src = getSpriteUrl(p.species, p.shiny);
   img.onerror = () => { img.src = QUESTION_SPRITE; };
 
+  const meta = document.createElement('div');
+  meta.className = 'slot-meta';
+
   const nameDiv = document.createElement('div');
   nameDiv.className = 'slot-name';
   if (!p.species) {
     nameDiv.textContent = isBench ? 'Reserva Vazia' : 'Slot Vazio (?)';
-    nameDiv.style.color = '#64748b';
+    nameDiv.classList.add('is-empty');
   } else {
     nameDiv.textContent = (p.shiny ? '✨ ' : '') + (p.nickname || p.species);
   }
@@ -429,18 +772,37 @@ function createSlotCard(p, idx, isBench) {
     typesDiv.innerHTML = renderTypeBadges([p.type1, p.type2]);
   }
 
+  const bstDiv = document.createElement('div');
+  bstDiv.className = 'slot-bst';
+  bstDiv.textContent = p.species ? ('BST ' + slotBst(p)) : 'BST —';
+
+  const actions = document.createElement('div');
+  actions.className = 'slot-actions';
+
+  const focusBtn = document.createElement('button');
+  focusBtn.type = 'button';
+  focusBtn.className = 'focus-btn';
+  focusBtn.textContent = 'Focar';
+  focusBtn.onclick = (e) => {
+    e.stopPropagation();
+    loadSlotToEditor(idx);
+  };
+
   const swapBtn = document.createElement('button');
   swapBtn.type = 'button';
   swapBtn.className = 'swap-btn';
-  swapBtn.textContent = isBench ? '⬆ Mover p/ Titular' : '⬇ Mover p/ Reserva';
+  swapBtn.textContent = isBench ? '⬆ Titular' : '⬇ Reserva';
   swapBtn.onclick = (e) => {
     e.stopPropagation();
     swapBenchAndStarter(idx, isBench);
   };
 
-  card.append(img, nameDiv, typesDiv, swapBtn);
+  actions.append(focusBtn, swapBtn);
+  meta.append(nameDiv, typesDiv, bstDiv, actions);
+  card.append(img, meta);
   return card;
 }
+
 function swapBenchAndStarter(idx, isBench) {
   if (isBench) {
     const targetStarter = (activeSlot >= 0 && activeSlot < 6) ? activeSlot : 0;
@@ -481,7 +843,9 @@ function resetSlot() {
 }
 
 function persist() {
-  localStorage.setItem('customFusionTeamV3', JSON.stringify(team));
+  const payload = JSON.stringify(team);
+  localStorage.setItem(TEAM_STORAGE_PRIMARY, payload);
+  localStorage.setItem(TEAM_STORAGE_FALLBACK, payload);
 }
 
 function copyShowdownTeam() {
@@ -511,8 +875,8 @@ function copyShowdownTeam() {
 
   navigator.clipboard.writeText(lines).then(() => {
     const toast = document.getElementById('toast');
-    toast.style.display = 'block';
-    setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    toast.classList.add('is-visible');
+    setTimeout(() => { toast.classList.remove('is-visible'); }, 3000);
   });
 }
 
@@ -655,6 +1019,14 @@ function jsAttr(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function ensureDexLoaded() {
   const sourceDex = (pokedexData && Object.keys(pokedexData).length > 0) ? pokedexData : (window.BattlePokedex || {});
   const sourceAbil = window.BattleAbilities || {};
@@ -669,6 +1041,7 @@ function ensureDexLoaded() {
   }
   return { sourceDex, sourceAbil };
 }
+
 function collectValidPokemon(data) {
   const allowNormal = document.getElementById('fltNormal')?.checked ?? true;
   const allowLegend = document.getElementById('fltLegend')?.checked ?? true;
@@ -735,19 +1108,19 @@ function renderDraftPokemonList() {
     const bst = (s.hp || 0) + (s.atk || 0) + (s.def || 0) + (s.spa || 0) + (s.spd || 0) + (s.spe || 0);
     const nativeAbils = p.abilities ? Object.values(p.abilities).filter(Boolean).join(' / ') : '—';
     const spriteUrl = getSpriteUrl(p.name, isShiny);
-    const shinyBadge = isShiny ? ' ✨ <span style="color:#facc15; font-size:0.78rem;">(SHINY!)</span>' : '';
+    const shinyBadge = isShiny ? ' ✨ <span class="draft-poke-shiny">(SHINY!)</span>' : '';
     const safeName = jsAttr(p.name);
 
     return `
       <div class="draft-poke-row ${isShiny ? 'shiny' : ''}" onclick="applyDraftPokemon('${safeName}', ${isShiny})">
         <button type="button" class="reroll-card-btn" title="Rerodar apenas este" onclick="event.stopPropagation(); rerollSinglePokemon(${index})">🔄</button>
-        <img src="${spriteUrl}" style="width:88px; height:76px; object-fit:contain;" onerror="this.src='${getSpriteUrl(p.name, false)}'" />
+        <img class="draft-poke-sprite" src="${spriteUrl}" onerror="this.src='${getSpriteUrl(p.name, false)}'" />
         <div>
-          <div style="font-weight:700; font-size:0.98rem;">${p.name}${shinyBadge}</div>
-          <div style="margin-top:4px;">${renderTypeBadges(p.types)}</div>
+          <div class="draft-poke-name">${p.name}${shinyBadge}</div>
+          <div class="draft-poke-types">${renderTypeBadges(p.types)}</div>
         </div>
-        <div style="font-size:0.78rem; color:#cbd5e1;">
-          <span style="color:#94a3b8;">Habilidades originais:</span> <strong>${nativeAbils}</strong>
+        <div class="draft-poke-abils">
+          <span>Habilidades originais:</span> <strong>${nativeAbils}</strong>
         </div>
         <div class="draft-stats-grid">
           <div class="stat-pill"><span>HP</span><strong>${s.hp}</strong></div>
@@ -765,9 +1138,8 @@ function renderDraftPokemonList() {
 
 function showDraftResults(which) {
   const resultsBox = document.getElementById('draftResults');
-  resultsBox.style.display = 'flex';
-  resultsBox.style.flexDirection = 'column';
-  document.getElementById(which).style.display = 'block';
+  resultsBox.classList.add('is-open');
+  document.getElementById(which).classList.add('is-open');
 }
 
 function rollDraftPokemon() {
@@ -860,8 +1232,8 @@ function renderDraftAbilityList() {
   abListEl.innerHTML = currentDraftAbilities.map((ab, index) => `
     <div class="draft-abil-row" onclick="applyDraftAbility('${jsAttr(ab.name)}')">
       <button type="button" class="reroll-card-btn" title="Rerodar apenas este" onclick="event.stopPropagation(); rerollSingleAbility(${index})">🔄</button>
-      <div style="font-weight:700; font-size:1rem; color:#38bdf8;">⚡ ${ab.name}</div>
-      <div style="font-size:0.84rem; color:#cbd5e1; line-height:1.45; max-width:900px;">${ab.desc}</div>
+      <div class="draft-abil-name">⚡ ${ab.name}</div>
+      <div class="draft-abil-desc">${ab.desc}</div>
     </div>
   `).join('');
 }
@@ -955,5 +1327,3 @@ function applyDraftAbility(abilityName) {
 }
 
 init();
-
-
