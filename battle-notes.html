@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Battle Notes — Then We Fight</title>
+  <link rel="stylesheet" href="battle-notes.css?v=5" />
+</head>
+<body>
+  <nav class="page-nav" id="pageNav" aria-label="Páginas Then We Fight">
+    <div class="page-nav-left">
+      <a href="index.html" class="btn-hub">🏠 Voltar ao Hub</a>
+    </div>
+    <div class="page-nav-links" id="pageNavLinks">
+      <a href="./custom-builder.html" class="page-nav-link">🛠️ Teambuilder</a>
+      <a href="./battle-notes.html" class="page-nav-link is-active" aria-current="page">📝 Battle Notes</a>
+      <a href="./pokedex.html" class="page-nav-link">📘 Pokédex</a>
+    </div>
+    <div class="page-nav-right">
+      <button type="button" class="btn-danger" id="resetSessionBtn">🔄 Resetar Sessão</button>
+    </div>
+  </nav>
+
+  <div class="bn-page" id="battleNotesPage">
+    <section class="bn-fold" id="battleNotesFold" aria-label="Painel principal Battle Notes">
+      <div class="bn-board" id="battleNotesBoard">
+        <article class="bn-side bn-side-ally" id="allySide" data-side="ally">
+          <header class="bn-side-head">
+            <strong class="bn-side-title">Aliado</strong>
+            <span class="bn-side-slot-label" id="allyActiveLabel">Slot 1</span>
+          </header>
+          <div class="bn-side-body">
+            <aside class="bn-slot-col" id="allySlotCol">
+              <button type="button" class="bn-import-btn" id="allyImportBtn" data-side="ally">📥 Import</button>
+              <div class="bn-slot-list" id="allySlotList" role="listbox" aria-label="Slots do aliado"></div>
+            </aside>
+            <div class="bn-main" id="allyMain">
+              <div class="bn-sprite-box">
+                <img id="allySprite" src="https://play.pokemonshowdown.com/sprites/gen5/0.png" alt="Sprite do aliado" />
+              </div>
+              <div class="form-group">
+                <label for="allySpecies">Espécie</label>
+                <input id="allySpecies" list="speciesList" placeholder="Ex: Charizard" autocomplete="off" />
+              </div>
+              <div class="row-2 type-pair">
+                <div class="form-group type-picker-group">
+                  <label>Type 1</label>
+                  <div class="type-picker" id="allyType1Picker" data-side="ally" data-kind="Type1"></div>
+                  <input type="hidden" id="allyType1" />
+                </div>
+                <div class="form-group type-picker-group">
+                  <label>Type 2</label>
+                  <div class="type-picker" id="allyType2Picker" data-side="ally" data-kind="Type2" data-allow-empty="1"></div>
+                  <input type="hidden" id="allyType2" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="allyAbility">Ability</label>
+                <input id="allyAbility" class="bn-ability-input" list="abilitiesList" placeholder="Habilidade" autocomplete="off" />
+                <div id="allyAbilityDesc" class="bn-compact-desc"></div>
+              </div>
+              <div class="form-group">
+                <label for="allyItem">Item</label>
+                <div class="bn-item-row">
+                  <span id="allyItemSprite" class="bn-item-sprite" aria-hidden="true"></span>
+                  <input id="allyItem" class="bn-item-input" list="itemsList" placeholder="Item" autocomplete="off" />
+                </div>
+                <div id="allyItemDesc" class="bn-compact-desc"></div>
+              </div>
+              <div class="form-group moves-block">
+                <label>Golpes</label>
+                <div class="moves-grid">
+                  <input id="allyMove1" class="move-input" list="movesList" placeholder="Golpe 1" autocomplete="off" />
+                  <input id="allyMove2" class="move-input" list="movesList" placeholder="Golpe 2" autocomplete="off" />
+                  <input id="allyMove3" class="move-input" list="movesList" placeholder="Golpe 3" autocomplete="off" />
+                  <input id="allyMove4" class="move-input" list="movesList" placeholder="Golpe 4" autocomplete="off" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="bn-side bn-side-enemy" id="enemySide" data-side="enemy">
+          <header class="bn-side-head">
+            <strong class="bn-side-title">Inimigo</strong>
+            <span class="bn-side-slot-label" id="enemyActiveLabel">Slot 1</span>
+          </header>
+          <div class="bn-side-body bn-side-body-mirror">
+            <div class="bn-main" id="enemyMain">
+              <div class="bn-sprite-box">
+                <img id="enemySprite" src="https://play.pokemonshowdown.com/sprites/gen5/0.png" alt="Sprite do inimigo" />
+              </div>
+              <div class="form-group">
+                <label for="enemySpecies">Espécie</label>
+                <input id="enemySpecies" list="speciesList" placeholder="Ex: Garchomp" autocomplete="off" />
+              </div>
+              <div class="row-2 type-pair">
+                <div class="form-group type-picker-group">
+                  <label>Type 1</label>
+                  <div class="type-picker" id="enemyType1Picker" data-side="enemy" data-kind="Type1"></div>
+                  <input type="hidden" id="enemyType1" />
+                </div>
+                <div class="form-group type-picker-group">
+                  <label>Type 2</label>
+                  <div class="type-picker" id="enemyType2Picker" data-side="enemy" data-kind="Type2" data-allow-empty="1"></div>
+                  <input type="hidden" id="enemyType2" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="enemyAbility">Ability</label>
+                <input id="enemyAbility" class="bn-ability-input" list="abilitiesList" placeholder="Habilidade" autocomplete="off" />
+                <div id="enemyAbilityDesc" class="bn-compact-desc"></div>
+              </div>
+              <div class="form-group">
+                <label for="enemyItem">Item</label>
+                <div class="bn-item-row">
+                  <span id="enemyItemSprite" class="bn-item-sprite" aria-hidden="true"></span>
+                  <input id="enemyItem" class="bn-item-input" list="itemsList" placeholder="Item" autocomplete="off" />
+                </div>
+                <div id="enemyItemDesc" class="bn-compact-desc"></div>
+              </div>
+              <div class="form-group moves-block">
+                <label>Golpes</label>
+                <div class="moves-grid">
+                  <input id="enemyMove1" class="move-input" list="movesList" placeholder="Golpe 1" autocomplete="off" />
+                  <input id="enemyMove2" class="move-input" list="movesList" placeholder="Golpe 2" autocomplete="off" />
+                  <input id="enemyMove3" class="move-input" list="movesList" placeholder="Golpe 3" autocomplete="off" />
+                  <input id="enemyMove4" class="move-input" list="movesList" placeholder="Golpe 4" autocomplete="off" />
+                </div>
+              </div>
+            </div>
+            <aside class="bn-slot-col" id="enemySlotCol">
+              <button type="button" class="bn-import-btn" id="enemyImportBtn" data-side="enemy">📥 Import</button>
+              <div class="bn-slot-list" id="enemySlotList" role="listbox" aria-label="Slots do inimigo"></div>
+            </aside>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="bn-below" id="battleNotesBelow" aria-label="Detalhes abaixo da dobra">
+      <div class="bn-below-grid">
+        <article class="bn-below-side" id="allyBelow" data-side="ally">
+          <h2 class="bn-below-title">Aliado · Slot <span id="allyBelowSlot">1</span></h2>
+
+          <section class="card bn-panel" id="allyMoveDetailsPanel">
+            <h3>Golpes detalhados</h3>
+            <div class="bn-move-details" id="allyMoveDetails"></div>
+          </section>
+
+          <section class="card bn-panel" id="allyDefTypesPanel">
+            <div class="bn-panel-head">
+              <h3>Tipos Defensivos</h3>
+              <div class="bn-type-badges" id="allyDefTypeMirror"></div>
+            </div>
+            <div class="bn-matchup-grid" id="allyDefTypes">
+              <div class="bn-matchup-row"><span class="bn-mult">4x/2x</span><div class="bn-matchup-types" id="allyDefWeak"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">1x</span><div class="bn-matchup-types" id="allyDefNeutral"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">0.5x/0.25x</span><div class="bn-matchup-types" id="allyDefResist"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">0x</span><div class="bn-matchup-types" id="allyDefImmune"></div></div>
+            </div>
+          </section>
+
+          <section class="card bn-panel" id="allyOffTypesPanel">
+            <h3>Tipos Ofensivos</h3>
+            <div class="bn-matchup-grid" id="allyOffTypes">
+              <div class="bn-matchup-row"><span class="bn-mult">4x/2x</span><div class="bn-matchup-types" id="allyOffWeak"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">1x</span><div class="bn-matchup-types" id="allyOffNeutral"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">0.5x/0.25x</span><div class="bn-matchup-types" id="allyOffResist"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">0x</span><div class="bn-matchup-types" id="allyOffImmune"></div></div>
+            </div>
+          </section>
+
+          <section class="card bn-panel" id="allyNotesPanel">
+            <h3 id="allyNotesTitle">Observações — Slot #1</h3>
+            <textarea id="allyNotes" class="bn-notes" rows="5" placeholder="Anotações deste slot aliado..."></textarea>
+          </section>
+        </article>
+
+        <article class="bn-below-side" id="enemyBelow" data-side="enemy">
+          <h2 class="bn-below-title">Inimigo · Slot <span id="enemyBelowSlot">1</span></h2>
+
+          <section class="card bn-panel" id="enemyMoveDetailsPanel">
+            <h3>Golpes detalhados</h3>
+            <div class="bn-move-details" id="enemyMoveDetails"></div>
+          </section>
+
+          <section class="card bn-panel" id="enemyDefTypesPanel">
+            <div class="bn-panel-head">
+              <h3>Tipos Defensivos</h3>
+              <div class="bn-type-badges" id="enemyDefTypeMirror"></div>
+            </div>
+            <div class="bn-matchup-grid" id="enemyDefTypes">
+              <div class="bn-matchup-row"><span class="bn-mult">4x/2x</span><div class="bn-matchup-types" id="enemyDefWeak"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">1x</span><div class="bn-matchup-types" id="enemyDefNeutral"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">0.5x/0.25x</span><div class="bn-matchup-types" id="enemyDefResist"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">0x</span><div class="bn-matchup-types" id="enemyDefImmune"></div></div>
+            </div>
+          </section>
+
+          <section class="card bn-panel" id="enemyOffTypesPanel">
+            <h3>Tipos Ofensivos</h3>
+            <div class="bn-matchup-grid" id="enemyOffTypes">
+              <div class="bn-matchup-row"><span class="bn-mult">4x/2x</span><div class="bn-matchup-types" id="enemyOffWeak"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">1x</span><div class="bn-matchup-types" id="enemyOffNeutral"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">0.5x/0.25x</span><div class="bn-matchup-types" id="enemyOffResist"></div></div>
+              <div class="bn-matchup-row"><span class="bn-mult">0x</span><div class="bn-matchup-types" id="enemyOffImmune"></div></div>
+            </div>
+          </section>
+
+          <section class="card bn-panel" id="enemyNotesPanel">
+            <h3 id="enemyNotesTitle">Observações — Slot #1</h3>
+            <textarea id="enemyNotes" class="bn-notes" rows="5" placeholder="Anotações deste slot inimigo..."></textarea>
+          </section>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <datalist id="speciesList"></datalist>
+  <datalist id="abilitiesList"></datalist>
+  <datalist id="movesList"></datalist>
+  <datalist id="itemsList"></datalist>
+
+  <div class="twf-modal" id="resetSessionModal" hidden>
+    <div class="twf-modal-backdrop" data-modal-cancel="reset"></div>
+    <div class="twf-modal-panel twf-modal-panel-sm" role="dialog" aria-modal="true" aria-labelledby="resetSessionTitle">
+      <div class="twf-modal-head">
+        <h2 id="resetSessionTitle">Resetar Sessão</h2>
+        <button type="button" class="twf-modal-close" id="closeResetSessionBtn" aria-label="Fechar">×</button>
+      </div>
+      <div class="twf-modal-body">
+        <p class="adv-hint">Escolha uma ação. Cancelar mantém a sessão. Apagar tudo limpa só o Battle Notes. Salvar time inimigo e sair grava o snapshot em <code>twfTeamHistoryV1</code> e só então limpa a sessão.</p>
+        <div class="form-group">
+          <label for="resetHistoryNameInput">Nome (opcional)</label>
+          <input id="resetHistoryNameInput" maxlength="60" placeholder="Ex: Time inimigo da sexta" />
+        </div>
+        <div class="form-group">
+          <label for="resetHistoryNoteInput">Nota curta (opcional)</label>
+          <input id="resetHistoryNoteInput" maxlength="140" placeholder="Ex: vs stall, visto no jogo 2" />
+        </div>
+        <p class="adv-hint" id="resetSessionWarn" hidden></p>
+      </div>
+      <div class="twf-modal-foot reset-foot">
+        <button type="button" class="btn-session" id="cancelResetSessionBtn">Cancelar</button>
+        <button type="button" class="btn-danger" id="confirmResetSessionBtn">Apagar tudo</button>
+        <button type="button" class="btn-primary" id="saveEnemyAndExitBtn">Salvar time inimigo e sair</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="twf-modal" id="importSlotModal" hidden>
+    <div class="twf-modal-backdrop" data-modal-cancel="import"></div>
+    <div class="twf-modal-panel" role="dialog" aria-modal="true" aria-labelledby="importSlotTitle">
+      <div class="twf-modal-head">
+        <h2 id="importSlotTitle">Import</h2>
+        <button type="button" class="twf-modal-close" id="closeImportSlotBtn" aria-label="Fechar">×</button>
+      </div>
+      <div class="twf-modal-body">
+        <p class="adv-hint" id="importSlotHint">Importe só neste lado. Titulares ocupam os slots 1 a 6; reservas e excedentes são ignorados.</p>
+        <div class="import-tabs" id="importTabs" role="tablist">
+          <button type="button" class="import-tab is-active" id="importTabText" data-import-tab="text" role="tab" aria-selected="true">Colar texto</button>
+          <button type="button" class="import-tab" id="importTabHistory" data-import-tab="history" role="tab" aria-selected="false">Histórico</button>
+        </div>
+        <div id="importTextPanel" class="import-panel">
+          <p class="adv-hint">Aceita Showdown e Allggui TWF (<code>zTipo1Tipo2HexStats</code>).</p>
+          <textarea id="importSlotArea" class="import-txt-area" rows="10" placeholder="Cole o texto do time ou do Pokémon aqui..."></textarea>
+        </div>
+        <div id="importHistoryPanel" class="import-panel" hidden>
+          <p class="adv-hint">Leitura de <code>twfTeamHistoryV1</code>. A gravação acontece só em Resetar Sessão → Salvar time inimigo e sair.</p>
+          <div id="importHistoryList" class="import-history-list"></div>
+        </div>
+      </div>
+      <div class="twf-modal-foot">
+        <button type="button" class="btn-session" id="cancelImportSlotBtn">Cancelar</button>
+        <button type="button" class="btn-primary" id="applyImportSlotBtn">Importar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="twf-modal" id="importOverwriteModal" hidden>
+    <div class="twf-modal-backdrop" data-modal-cancel="overwrite"></div>
+    <div class="twf-modal-panel twf-modal-panel-sm" role="dialog" aria-modal="true" aria-labelledby="importOverwriteTitle">
+      <div class="twf-modal-head">
+        <h2 id="importOverwriteTitle">Sobrescrever slots</h2>
+        <button type="button" class="twf-modal-close" id="closeImportOverwriteBtn" aria-label="Fechar">×</button>
+      </div>
+      <div class="twf-modal-body">
+        <p class="adv-hint" id="importOverwriteHint">Alguns slots deste lado já têm dados. Confirme para substituir espécie, tipos, ability, item e golpes. As observações de cada slot são mantidas.</p>
+      </div>
+      <div class="twf-modal-foot">
+        <button type="button" class="btn-session" id="cancelImportOverwriteBtn">Cancelar</button>
+        <button type="button" class="btn-danger" id="confirmImportOverwriteBtn">Sobrescrever</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="descriptions.js"></script>
+  <script src="battle-notes.js?v=8"></script>
+</body>
+</html>

@@ -19,6 +19,24 @@ const STAT_KEYS = [
 const QUESTION_SPRITE = 'https://play.' + 'pokemonshowdown.com' + '/sprites/gen5/0.png';
 const TEAM_STORAGE_PRIMARY = 'customFusionTeamV3';
 const TEAM_STORAGE_FALLBACK = 'customFusionTeamV4';
+const TEAM_HISTORY_KEY = 'twfTeamHistoryV1';
+const EXPORT_FORMAT_KEY = 'twfExportFormatV1';
+const LOCALSTORAGE_QUOTA_BYTES = 5 * 1024 * 1024;
+const TYPE_SHORT = {
+  Normal: 'No', Fire: 'Fi', Water: 'Wa', Electric: 'El', Grass: 'Gr', Ice: 'Ic',
+  Fighting: 'Fg', Poison: 'Po', Ground: 'Gd', Flying: 'Fl', Psychic: 'Ps', Bug: 'Bu',
+  Rock: 'Ro', Ghost: 'Gh', Dragon: 'Dr', Dark: 'Da', Steel: 'St', Fairy: 'Fa'
+};
+const TYPE_FROM_SHORT = Object.fromEntries(Object.entries(TYPE_SHORT).map(([name, code]) => [code, name]));
+TYPE_FROM_SHORT.xx = '';
+const STAT_IMPORT_ALIASES = {
+  hp: 'hp', hitpoints: 'hp',
+  atk: 'atk', attack: 'atk',
+  def: 'def', defense: 'def', defence: 'def',
+  spa: 'spa', spatk: 'spa', 'spatk.': 'spa', specialattack: 'spa',
+  spd: 'spd', spdef: 'spd', specialdefense: 'spd',
+  spe: 'spe', speed: 'spe'
+};
 
 let pokedexData = {};
 let activeSlot = 0;
@@ -30,6 +48,10 @@ let appliedFilters = defaultAdvancedFilters();
 let draftFilters = defaultAdvancedFilters();
 let advancedModalOpen = false;
 let blockListTab = 'poke';
+let teamHistory = [];
+let teamHistoryPersisted = true;
+let pendingHistoryImport = null;
+let importTxtSlotIndex = null;
 
 function defaultAdvancedFilters() {
   return {
@@ -208,6 +230,10 @@ function initUiChrome() {
       setMobileDockOpen(false);
       if (!document.getElementById('advancedFiltersModal')?.hidden) cancelAdvancedFilters();
       if (!document.getElementById('blockListModal')?.hidden) closeBlockListModal();
+      if (!document.getElementById('importTxtModal')?.hidden) closeImportTxtModal();
+      if (!document.getElementById('slotImportModal')?.hidden) closeSlotImportModal();
+      if (!document.getElementById('saveHistoryModal')?.hidden) closeSaveHistoryModal();
+      if (!document.getElementById('teamHistoryModal')?.hidden) closeTeamHistoryModal();
     }
   });
 }
@@ -216,7 +242,9 @@ async function init() {
   persist();
   initUiChrome();
   initDraftFiltersUi();
+  initTeamToolsUi();
   loadDraftSession();
+  loadTeamHistory();
   updateDraftRollLabels();
   populateSelects();
   buildTypePickers();
@@ -818,13 +846,15 @@ function createSlotCard(p, idx, isBench) {
   const actions = document.createElement('div');
   actions.className = 'slot-actions';
 
-  const focusBtn = document.createElement('button');
-  focusBtn.type = 'button';
-  focusBtn.className = 'focus-btn';
-  focusBtn.textContent = 'Focar';
-  focusBtn.onclick = (e) => {
+  const importBtn = document.createElement('button');
+  importBtn.type = 'button';
+  importBtn.className = 'import-slot-btn';
+  importBtn.textContent = 'Importar';
+  importBtn.title = 'Importar um Pokémon neste slot';
+  importBtn.setAttribute('aria-label', 'Importar um Pokémon neste slot');
+  importBtn.onclick = (e) => {
     e.stopPropagation();
-    loadSlotToEditor(idx);
+    openSlotImportModal(idx);
   };
 
   const swapBtn = document.createElement('button');
@@ -836,15 +866,15 @@ function createSlotCard(p, idx, isBench) {
     swapBenchAndStarter(idx, isBench);
   };
 
-  actions.append(focusBtn, swapBtn);
+  actions.append(importBtn, swapBtn);
   meta.append(nameDiv, typesDiv, bstDiv, actions);
 
   const copyBtn = document.createElement('button');
   copyBtn.type = 'button';
   copyBtn.className = 'copy-slot-btn';
   copyBtn.textContent = '📋';
-  copyBtn.title = 'Copiar este Pokémon para o Showdown';
-  copyBtn.setAttribute('aria-label', 'Copiar este Pokémon para o Showdown');
+  copyBtn.title = 'Copiar este Pokémon';
+  copyBtn.setAttribute('aria-label', 'Copiar este Pokémon');
   copyBtn.onclick = (e) => {
     e.stopPropagation();
     copyShowdownSlot(idx);
@@ -899,21 +929,26 @@ function persist() {
   localStorage.setItem(TEAM_STORAGE_FALLBACK, payload);
 }
 
-function showToast(message) {
+function showToast(message, kind) {
   const toast = document.getElementById('toast');
   if (!toast) return;
   toast.textContent = message;
+  toast.classList.toggle('is-warn', kind === 'warn');
   toast.classList.add('is-visible');
   clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => { toast.classList.remove('is-visible'); }, 3000);
+  showToast._timer = setTimeout(() => {
+    toast.classList.remove('is-visible');
+    toast.classList.remove('is-warn');
+  }, kind === 'warn' ? 4200 : 3000);
 }
 
-function formatShowdownPokemon(p) {
-  const TYPE_SHORT = {
-    Normal: 'No', Fire: 'Fi', Water: 'Wa', Electric: 'El', Grass: 'Gr', Ice: 'Ic',
-    Fighting: 'Fg', Poison: 'Po', Ground: 'Gd', Flying: 'Fl', Psychic: 'Ps', Bug: 'Bu',
-    Rock: 'Ro', Ghost: 'Gh', Dragon: 'Dr', Dark: 'Da', Steel: 'St', Fairy: 'Fa'
-  };
+function getExportFormat() {
+  const select = document.getElementById('exportFormatSelect');
+  const value = select ? select.value : (localStorage.getItem(EXPORT_FORMAT_KEY) || 'twf');
+  return value === 'showdown' ? 'showdown' : 'twf';
+}
+
+function formatAllgguiTwfPokemon(p) {
   const toHex = n => Math.max(1, Math.min(255, n)).toString(16).padStart(2, '0');
   const tCode = (TYPE_SHORT[p.type1] || 'No') + (p.type2 ? (TYPE_SHORT[p.type2] || 'xx') : 'xx');
   const hexStats = [p.stats.hp || 1, p.stats.atk || 1, p.stats.def || 1, p.stats.spa || 1, p.stats.spd || 1, p.stats.spe || 1].map(toHex).join('');
@@ -930,11 +965,87 @@ function formatShowdownPokemon(p) {
   return out.join('\n');
 }
 
+function formatShowdownPokemon(p) {
+  return formatAllgguiTwfPokemon(p);
+}
+
+function formatOfficialShowdownPokemon(p) {
+  const out = [];
+  const species = p.species || '';
+  const nickname = (p.nickname || '').trim();
+  let header = (nickname && nickname !== species) ? (nickname + ' (' + species + ')') : species;
+  if (p.item) header += ' @ ' + p.item;
+  out.push(header);
+  if (p.ability) out.push('Ability: ' + p.ability);
+  if (p.level && p.level !== 100) out.push('Level: ' + p.level);
+  if (p.shiny) out.push('Shiny: Yes');
+  if (p.tera) out.push('Tera Type: ' + p.tera);
+  const evs = p.evs || { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+  const evParts = STAT_KEYS
+    .filter(s => evs[s.key])
+    .map(s => evs[s.key] + ' ' + s.label);
+  if (evParts.length) out.push('EVs: ' + evParts.join(' / '));
+  if (p.nature) out.push(p.nature + ' Nature');
+  const ivs = p.ivs;
+  if (ivs && typeof ivs === 'object') {
+    const ivParts = STAT_KEYS
+      .filter(s => ivs[s.key] !== undefined && ivs[s.key] !== 31)
+      .map(s => (ivs[s.key] || 0) + ' ' + s.label);
+    if (ivParts.length) out.push('IVs: ' + ivParts.join(' / '));
+  }
+  (p.moves || []).filter(Boolean).forEach(m => out.push('- ' + m));
+  return out.join('\n');
+}
+
+function formatPokemonForExport(p) {
+  return getExportFormat() === 'showdown' ? formatOfficialShowdownPokemon(p) : formatAllgguiTwfPokemon(p);
+}
+
+function pokemonExceedsOfficialEvCap(p) {
+  return evTotal(p && p.evs) > 510;
+}
+
+function warnIfShowdownEvCap(pokemonList) {
+  if (getExportFormat() !== 'showdown') return false;
+  return (pokemonList || []).some(pokemonExceedsOfficialEvCap);
+}
+
+function copyTextToClipboard(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text);
+  }
+  return Promise.reject(new Error('clipboard unavailable'));
+}
+
+function copyTextToClipboardWithFallback(text) {
+  return copyTextToClipboard(text).catch(() => {
+    const helper = document.createElement('textarea');
+    helper.value = text;
+    helper.setAttribute('readonly', '');
+    helper.style.position = 'fixed';
+    helper.style.left = '-9999px';
+    document.body.appendChild(helper);
+    helper.select();
+    const ok = document.execCommand('copy');
+    helper.remove();
+    if (!ok) throw new Error('clipboard fallback failed');
+  });
+}
+
 function copyShowdownTeam() {
   const starters = team.slice(0, 6).filter(p => p.species && p.species.trim());
-  const lines = starters.map(formatShowdownPokemon).join('\n\n');
-  navigator.clipboard.writeText(lines).then(() => {
-    showToast('✅ Time copiado! Cole no "Import from text" do Pokémon Showdown.');
+  const lines = starters.map(formatPokemonForExport).join('\n\n');
+  const overCap = warnIfShowdownEvCap(starters);
+  copyTextToClipboard(lines).then(() => {
+    if (overCap) {
+      showToast('⚠️ Time copiado. O Showdown oficial limita EVs em 510.', 'warn');
+    } else if (getExportFormat() === 'showdown') {
+      showToast('✅ Time copiado no formato Showdown.');
+    } else {
+      showToast('✅ Time copiado no formato Allggui TWF.');
+    }
+  }).catch(() => {
+    showToast('⚠️ Não foi possível copiar o time.', 'warn');
   });
 }
 
@@ -944,8 +1055,736 @@ function copyShowdownSlot(idx) {
     showToast('⚠️ Slot vazio — nada para copiar.');
     return;
   }
-  navigator.clipboard.writeText(formatShowdownPokemon(p)).then(() => {
-    showToast('✅ ' + (p.nickname || p.species) + ' copiado! Cole no Showdown.');
+  const overCap = warnIfShowdownEvCap([p]);
+  copyTextToClipboard(formatPokemonForExport(p)).then(() => {
+    if (overCap) {
+      showToast('⚠️ ' + (p.nickname || p.species) + ' copiado. O Showdown oficial limita EVs em 510.', 'warn');
+    } else {
+      showToast('✅ ' + (p.nickname || p.species) + ' copiado.');
+    }
+  }).catch(() => {
+    showToast('⚠️ Não foi possível copiar este Pokémon.', 'warn');
+  });
+}
+
+function clampImportedEv(value) {
+  return Math.max(0, Math.min(252, parseInt(value, 10) || 0));
+}
+
+function clampImportedIv(value) {
+  const n = parseInt(value, 10);
+  if (!Number.isFinite(n)) return 31;
+  return Math.max(0, Math.min(31, n));
+}
+
+function decodeTwfHexStat(pair) {
+  const n = parseInt(pair, 16);
+  if (!Number.isFinite(n)) return 1;
+  return Math.max(1, Math.min(255, n));
+}
+
+function normalizeTwfTypeCode(code) {
+  const raw = String(code || '');
+  if (raw.toLowerCase() === 'xx') return 'xx';
+  return raw.charAt(0).toUpperCase() + raw.charAt(1).toLowerCase();
+}
+
+function parseTwfHeaderCode(headerName) {
+  const match = String(headerName || '').trim().match(/^z([A-Za-z]{2})([A-Za-z]{2})([0-9a-fA-F]{12})\s*\((.+)\)\s*$/);
+  if (!match) return null;
+  const code1 = normalizeTwfTypeCode(match[1]);
+  const code2 = normalizeTwfTypeCode(match[2]);
+  const type1 = TYPE_FROM_SHORT[code1] || 'Normal';
+  const type2 = Object.prototype.hasOwnProperty.call(TYPE_FROM_SHORT, code2) ? TYPE_FROM_SHORT[code2] : '';
+  const hex = match[3];
+  return {
+    species: match[4].trim(),
+    type1,
+    type2,
+    stats: {
+      hp: decodeTwfHexStat(hex.slice(0, 2)),
+      atk: decodeTwfHexStat(hex.slice(2, 4)),
+      def: decodeTwfHexStat(hex.slice(4, 6)),
+      spa: decodeTwfHexStat(hex.slice(6, 8)),
+      spd: decodeTwfHexStat(hex.slice(8, 10)),
+      spe: decodeTwfHexStat(hex.slice(10, 12))
+    }
+  };
+}
+
+function resolveImportedStatKey(rawName) {
+  const key = String(rawName || '').toLowerCase().replace(/[^a-z]/g, '');
+  return STAT_IMPORT_ALIASES[key] || '';
+}
+
+function parseImportedStatLine(line, fallback) {
+  const stats = { ...fallback };
+  String(line || '').split('/').forEach(part => {
+    const bits = part.trim().split(/\s+/);
+    if (bits.length < 2) return;
+    const statKey = resolveImportedStatKey(bits.slice(1).join(''));
+    if (!statKey) return;
+    stats[statKey] = parseInt(bits[0], 10);
+  });
+  return stats;
+}
+
+function lookupOfficialSpecies(name) {
+  return findDexEntry(getDraftSourceDex(), name);
+}
+
+function applyOfficialSpeciesData(slot, speciesName) {
+  const entry = lookupOfficialSpecies(speciesName);
+  if (!entry) {
+    slot.species = speciesName;
+    return slot;
+  }
+  slot.species = entry.name || speciesName;
+  slot.type1 = (entry.types && entry.types[0]) || 'Normal';
+  slot.type2 = (entry.types && entry.types[1]) || '';
+  slot.stats = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0, ...(entry.baseStats || {}) };
+  if (!slot.ability && entry.abilities) slot.ability = entry.abilities['0'] || '';
+  if (!slot.tera) slot.tera = slot.type1;
+  return slot;
+}
+
+function parseImportedPokemonBlock(block) {
+  const lines = String(block || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!lines.length) return null;
+
+  let header = lines[0];
+  let item = '';
+  const atIndex = header.indexOf(' @ ');
+  if (atIndex !== -1) {
+    item = header.slice(atIndex + 3).trim();
+    header = header.slice(0, atIndex).trim();
+  }
+  if (header.endsWith(' (M)') || header.endsWith(' (F)')) header = header.slice(0, -4).trim();
+
+  const slot = emptySlot();
+  slot.item = item;
+  slot.level = 100;
+  slot.nature = 'Hardy';
+  slot.evs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+
+  const twf = parseTwfHeaderCode(header);
+  if (twf) {
+    slot.species = twf.species;
+    slot.type1 = twf.type1;
+    slot.type2 = twf.type2;
+    slot.stats = { ...twf.stats };
+    slot.tera = twf.type1;
+    const official = lookupOfficialSpecies(twf.species);
+    if (official && official.name) slot.species = official.name;
+  } else if (header.endsWith(')') && header.includes('(')) {
+    const open = header.lastIndexOf('(');
+    slot.nickname = header.slice(0, open).trim();
+    slot.species = header.slice(open + 1, -1).trim();
+    applyOfficialSpeciesData(slot, slot.species);
+  } else {
+    slot.species = header;
+    applyOfficialSpeciesData(slot, slot.species);
+  }
+
+  if (!slot.species) return null;
+
+  let ivsFound = false;
+  const ivs = { hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 };
+  const moves = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.startsWith('Ability: ') || line.startsWith('Trait: ')) {
+      slot.ability = line.slice(line.indexOf(':') + 1).trim();
+    } else if (line.startsWith('Level: ')) {
+      slot.level = Math.max(1, Math.min(100, parseInt(line.slice(7), 10) || 100));
+    } else if (/^Shiny:\s*Yes$/i.test(line)) {
+      slot.shiny = true;
+    } else if (line.startsWith('Tera Type: ')) {
+      slot.tera = line.slice(11).trim() || slot.tera;
+    } else if (line.startsWith('EVs: ')) {
+      const parsed = parseImportedStatLine(line.slice(5), slot.evs);
+      STAT_KEYS.forEach(s => { slot.evs[s.key] = clampImportedEv(parsed[s.key]); });
+    } else if (line.startsWith('IVs: ')) {
+      ivsFound = true;
+      const parsed = parseImportedStatLine(line.slice(5), ivs);
+      STAT_KEYS.forEach(s => { ivs[s.key] = clampImportedIv(parsed[s.key]); });
+    } else if (/^[A-Za-z]+ Nature$/i.test(line)) {
+      const nature = line.replace(/\s+Nature$/i, '').trim();
+      if (NATURES[nature]) slot.nature = nature;
+    } else if (line.startsWith('-') || line.startsWith('~')) {
+      const move = line.replace(/^[-~]\s*/, '').trim();
+      if (move && moves.length < 4) moves.push(move);
+    }
+  }
+
+  slot.moves = [moves[0] || '', moves[1] || '', moves[2] || '', moves[3] || ''];
+  if (!slot.tera) slot.tera = slot.type1 || 'Normal';
+  if (ivsFound) slot.ivs = ivs;
+  return normalizeSlot(slot);
+}
+
+function parseImportedTeamText(text) {
+  const raw = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const blocks = raw.split(/\n\s*\n/).map(block => block.trim()).filter(Boolean);
+  return blocks.map(parseImportedPokemonBlock).filter(Boolean);
+}
+
+function slotIsOccupied(slot) {
+  return Boolean(slot && slot.species && String(slot.species).trim());
+}
+
+function refreshBuilderAfterTeamChange(slotIdx) {
+  persist();
+  renderTeamBar();
+  loadSlotToEditor(typeof slotIdx === 'number' ? slotIdx : activeSlot);
+}
+
+function getImportMode() {
+  const select = document.getElementById('importModeSelect');
+  return select && select.value === 'partial' ? 'partial' : 'complete';
+}
+
+function applyCompleteImport(parsed) {
+  if (!parsed.length) {
+    showToast('⚠️ Nenhum Pokémon válido encontrado no texto.', 'warn');
+    return false;
+  }
+  const total = team.length;
+  const count = Math.min(parsed.length, total);
+  if (!confirm('Import completo vai substituir o time inteiro. Os slots que não existirem no arquivo ficarão vazios. Continuar?')) return false;
+  const next = Array.from({ length: total }, () => emptySlot());
+  for (let i = 0; i < count; i++) next[i] = parsed[i];
+  team = next;
+  refreshBuilderAfterTeamChange(activeSlot);
+  if (parsed.length > total) {
+    showToast('⚠️ Import completo aplicado nos ' + total + ' slots. Pokémon extras foram ignorados.', 'warn');
+  } else {
+    showToast('✅ Import completo aplicado (' + count + ' Pokémon).');
+  }
+  return true;
+}
+
+function applyPartialImport(parsed) {
+  if (!parsed.length) {
+    showToast('⚠️ Nenhum Pokémon válido encontrado no texto.', 'warn');
+    return false;
+  }
+  const total = team.length;
+  const count = Math.min(parsed.length, total);
+  const slotIndexes = [];
+  for (let i = 0; i < count; i++) slotIndexes.push((activeSlot + i) % total);
+  const slotNumbers = slotIndexes.map(idx => idx + 1);
+  if (!confirm('Import parcial vai substituir os slots: ' + slotNumbers.join(', ') + '. Continuar?')) return false;
+  slotIndexes.forEach((slotIdx, i) => {
+    team[slotIdx] = parsed[i];
+  });
+  refreshBuilderAfterTeamChange(activeSlot);
+  if (parsed.length > total) {
+    showToast('⚠️ Import parcial aplicado em ' + count + ' slots. Pokémon extras foram ignorados.', 'warn');
+  } else {
+    showToast('✅ Import parcial aplicado nos slots ' + slotNumbers.join(', ') + '.');
+  }
+  return true;
+}
+
+function applyImportedPokemonList(parsed) {
+  return getImportMode() === 'partial' ? applyPartialImport(parsed) : applyCompleteImport(parsed);
+}
+
+function getFilledTeamPokemon() {
+  return team.filter(slotIsOccupied);
+}
+
+function buildFullTeamExportText() {
+  return getFilledTeamPokemon().map(formatPokemonForExport).join('\n\n');
+}
+
+function fillImportTxtWithTeamExport() {
+  const area = document.getElementById('importTxtArea');
+  const filled = getFilledTeamPokemon();
+  if (!filled.length) {
+    showToast('⚠️ Nenhum Pokémon preenchido para exportar.', 'warn');
+    return '';
+  }
+  const text = buildFullTeamExportText();
+  if (area) area.value = text;
+  if (warnIfShowdownEvCap(filled)) {
+    showToast('⚠️ TXT gerado. O Showdown oficial limita EVs em 510.', 'warn');
+  } else {
+    showToast('✅ TXT do time (com reservas) preenchido no formato ' + (getExportFormat() === 'showdown' ? 'Showdown' : 'Allggui TWF') + '.');
+  }
+  return text;
+}
+
+function downloadTextFile(filename, text) {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function downloadTeamTxt() {
+  const area = document.getElementById('importTxtArea');
+  let text = area ? area.value.trim() : '';
+  if (!text) {
+    const filled = getFilledTeamPokemon();
+    if (!filled.length) {
+      showToast('⚠️ Nenhum texto para baixar.', 'warn');
+      return;
+    }
+    text = buildFullTeamExportText();
+    if (area) area.value = text;
+  }
+  if (!confirm('Baixar o arquivo twf-team.txt?')) return;
+  downloadTextFile('twf-team.txt', text);
+  if (warnIfShowdownEvCap(getFilledTeamPokemon())) {
+    showToast('⚠️ Arquivo baixado. O Showdown oficial limita EVs em 510.', 'warn');
+  } else {
+    showToast('✅ Arquivo twf-team.txt baixado.');
+  }
+}
+
+function copyImportTxt() {
+  const area = document.getElementById('importTxtArea');
+  const text = area ? area.value : '';
+  if (!String(text).trim()) {
+    showToast('⚠️ A caixa de texto está vazia.', 'warn');
+    return;
+  }
+  copyTextToClipboardWithFallback(text).then(() => {
+    showToast('✅ TXT copiado.');
+  }).catch(() => {
+    showToast('⚠️ Não foi possível copiar o TXT.', 'warn');
+  });
+}
+
+async function readPlainTextFile(file) {
+  if (!file) return '';
+  if (typeof file.text === 'function') return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('read failed'));
+    reader.readAsText(file);
+  });
+}
+
+async function handleImportTxtFile(file) {
+  try {
+    const text = await readPlainTextFile(file);
+    const area = document.getElementById('importTxtArea');
+    if (area) area.value = text;
+    showToast('✅ Arquivo .txt carregado na caixa de texto.');
+  } catch (e) {
+    showToast('⚠️ Não foi possível ler o arquivo .txt.', 'warn');
+  }
+}
+
+function openImportTxtModal() {
+  const modal = document.getElementById('importTxtModal');
+  const area = document.getElementById('importTxtArea');
+  const mode = document.getElementById('importModeSelect');
+  if (area) area.value = '';
+  if (mode) mode.value = 'complete';
+  if (modal) modal.hidden = false;
+  if (area) area.focus();
+}
+
+function closeImportTxtModal() {
+  const modal = document.getElementById('importTxtModal');
+  if (modal) modal.hidden = true;
+}
+
+function openSlotImportModal(idx) {
+  importTxtSlotIndex = idx;
+  const modal = document.getElementById('slotImportModal');
+  const area = document.getElementById('slotImportArea');
+  const title = document.getElementById('slotImportTitle');
+  if (title) title.textContent = 'Importar no Slot #' + (idx + 1);
+  if (area) area.value = '';
+  if (modal) modal.hidden = false;
+  if (area) area.focus();
+}
+
+function closeSlotImportModal() {
+  const modal = document.getElementById('slotImportModal');
+  if (modal) modal.hidden = true;
+  importTxtSlotIndex = null;
+}
+
+function applySlotImport(parsed) {
+  const idx = importTxtSlotIndex;
+  if (idx === null || idx < 0 || idx >= team.length) {
+    showToast('⚠️ Slot de importação inválido.', 'warn');
+    return false;
+  }
+  if (!parsed.length) {
+    showToast('⚠️ Nenhum Pokémon válido encontrado no texto.', 'warn');
+    return false;
+  }
+  if (slotIsOccupied(team[idx])) {
+    const label = team[idx].nickname || team[idx].species;
+    if (!confirm('O slot ' + (idx + 1) + ' (' + label + ') já está ocupado. Sobrescrever com o Pokémon importado?')) return false;
+  }
+  team[idx] = parsed[0];
+  refreshBuilderAfterTeamChange(idx);
+  if (parsed.length > 1) {
+    showToast('⚠️ Apenas o 1º Pokémon foi importado no slot ' + (idx + 1) + '.', 'warn');
+  } else {
+    showToast('✅ ' + (parsed[0].nickname || parsed[0].species) + ' importado no slot ' + (idx + 1) + '.');
+  }
+  return true;
+}
+
+function applySlotImportFromModal() {
+  const area = document.getElementById('slotImportArea');
+  const parsed = parseImportedTeamText(area ? area.value : '');
+  if (applySlotImport(parsed)) closeSlotImportModal();
+}
+
+function applyImportTxt() {
+  const area = document.getElementById('importTxtArea');
+  const parsed = parseImportedTeamText(area ? area.value : '');
+  if (applyImportedPokemonList(parsed)) closeImportTxtModal();
+}
+
+function cloneTeamSnapshot(source) {
+  return (source || []).map(slot => normalizeSlot(JSON.parse(JSON.stringify(slot || emptySlot()))));
+}
+
+function countTeamPokemon(source) {
+  return (source || []).filter(slotIsOccupied).length;
+}
+
+function makeHistoryId() {
+  return 'twf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+}
+
+function normalizeHistoryEntry(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const teamSlots = Array.isArray(raw.team) ? raw.team : (Array.isArray(raw.slots) ? raw.slots : null);
+  if (!teamSlots || teamSlots.length !== 10) return null;
+  return {
+    id: String(raw.id || makeHistoryId()),
+    name: String(raw.name || '').trim(),
+    note: String(raw.note || '').trim(),
+    savedAt: raw.savedAt || new Date().toISOString(),
+    team: teamSlots.map(normalizeSlot)
+  };
+}
+
+function readHistoryPayload(raw) {
+  if (Array.isArray(raw)) return raw.map(normalizeHistoryEntry).filter(Boolean);
+  if (raw && Array.isArray(raw.snapshots)) return raw.snapshots.map(normalizeHistoryEntry).filter(Boolean);
+  if (raw && Array.isArray(raw.history)) return raw.history.map(normalizeHistoryEntry).filter(Boolean);
+  return null;
+}
+
+function estimateStorageBytes(value) {
+  try {
+    return new Blob([value]).size;
+  } catch (e) {
+    return String(value || '').length * 2;
+  }
+}
+
+function persistTeamHistory() {
+  const payload = JSON.stringify(teamHistory);
+  if (estimateStorageBytes(payload) > LOCALSTORAGE_QUOTA_BYTES) {
+    teamHistoryPersisted = false;
+    return false;
+  }
+  try {
+    localStorage.setItem(TEAM_HISTORY_KEY, payload);
+    teamHistoryPersisted = true;
+    return true;
+  } catch (e) {
+    teamHistoryPersisted = false;
+    return false;
+  }
+}
+
+function loadTeamHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TEAM_HISTORY_KEY) || 'null');
+    const parsed = readHistoryPayload(raw);
+    teamHistory = (parsed || []).sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
+    teamHistoryPersisted = true;
+  } catch (e) {
+    teamHistory = [];
+    teamHistoryPersisted = true;
+  }
+}
+
+function formatHistoryDate(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso || '');
+  return date.toLocaleString('pt-BR');
+}
+
+function historyDisplayName(entry) {
+  if (entry.name) return entry.name;
+  return 'Time de ' + formatHistoryDate(entry.savedAt);
+}
+
+function openSaveHistoryModal() {
+  const nameInput = document.getElementById('historyNameInput');
+  const noteInput = document.getElementById('historyNoteInput');
+  if (nameInput) nameInput.value = '';
+  if (noteInput) noteInput.value = '';
+  const modal = document.getElementById('saveHistoryModal');
+  if (modal) modal.hidden = false;
+  if (nameInput) nameInput.focus();
+}
+
+function closeSaveHistoryModal() {
+  const modal = document.getElementById('saveHistoryModal');
+  if (modal) modal.hidden = true;
+}
+
+function confirmSaveHistory() {
+  const nameInput = document.getElementById('historyNameInput');
+  const noteInput = document.getElementById('historyNoteInput');
+  const entry = {
+    id: makeHistoryId(),
+    name: nameInput ? nameInput.value.trim() : '',
+    note: noteInput ? noteInput.value.trim() : '',
+    savedAt: new Date().toISOString(),
+    team: cloneTeamSnapshot(team)
+  };
+  teamHistory.unshift(entry);
+  const saved = persistTeamHistory();
+  closeSaveHistoryModal();
+  if (saved) {
+    showToast('✅ Time salvo no histórico.');
+  } else {
+    showToast('⚠️ Snapshot mantido em memória. O localStorage excedeu a cota (~5 MB).', 'warn');
+  }
+}
+
+function renderTeamHistoryList() {
+  const list = document.getElementById('teamHistoryList');
+  const note = document.getElementById('teamHistoryStorageNote');
+  if (note) {
+    if (!teamHistoryPersisted) {
+      note.hidden = false;
+      note.textContent = 'O histórico está só em memória porque o localStorage excedeu a cota (~5 MB). Você ainda pode visualizar e exportar.';
+    } else {
+      note.hidden = true;
+      note.textContent = '';
+    }
+  }
+  if (!list) return;
+  if (!teamHistory.length) {
+    list.innerHTML = '<div class="history-empty">Nenhum snapshot salvo ainda.</div>';
+    return;
+  }
+  list.innerHTML = teamHistory.map(entry => {
+    const count = countTeamPokemon(entry.team);
+    const titleText = historyDisplayName(entry);
+    const noteText = entry.note || '';
+    const sprites = (entry.team || []).filter(slotIsOccupied).map(slot => {
+      const shiny = Boolean(slot.shiny || slot.isShiny);
+      const src = getSpriteUrl(slot.species, shiny);
+      const label = escapeHtml(slot.nickname || slot.species);
+      return '<img src="' + escapeHtml(src) + '" alt="' + label + '" title="' + label + '" onerror="this.remove()" />';
+    }).join('');
+    return (
+      '<article class="history-item" data-history-id="' + escapeHtml(entry.id) + '">' +
+        '<div class="history-item-text">' +
+          '<div class="history-item-name" title="' + escapeHtml(titleText) + '">' + escapeHtml(titleText) + '</div>' +
+          '<div class="history-item-meta">' + escapeHtml(formatHistoryDate(entry.savedAt)) + ' · ' + count + ' Pokémon</div>' +
+          (noteText ? '<div class="history-item-note" title="' + escapeHtml(noteText) + '">' + escapeHtml(noteText) + '</div>' : '') +
+        '</div>' +
+        '<div class="history-item-sprites">' + sprites + '</div>' +
+        '<div class="history-item-actions">' +
+          '<button type="button" class="history-load-btn" data-history-load="' + escapeHtml(entry.id) + '" title="Carregar no Teambuilder" aria-label="Carregar no Teambuilder">' +
+            '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 2.2 13.2 8H10v5.8H6V8H2.8L8 2.2z"/></svg>' +
+          '</button>' +
+          '<button type="button" class="history-delete-btn" data-history-delete="' + escapeHtml(entry.id) + '" aria-label="Excluir snapshot">×</button>' +
+        '</div>' +
+      '</article>'
+    );
+  }).join('');
+}
+
+function openTeamHistoryModal() {
+  renderTeamHistoryList();
+  const modal = document.getElementById('teamHistoryModal');
+  if (modal) modal.hidden = false;
+}
+
+function closeTeamHistoryModal() {
+  const modal = document.getElementById('teamHistoryModal');
+  if (modal) modal.hidden = true;
+}
+
+function findHistoryEntry(id) {
+  return teamHistory.find(entry => entry.id === id) || null;
+}
+
+function loadHistorySnapshot(id) {
+  const entry = findHistoryEntry(id);
+  if (!entry) return;
+  if (!confirm('Carregar este snapshot vai substituir o time atual (titulares e reservas). Continuar?')) return;
+  team = cloneTeamSnapshot(entry.team);
+  persist();
+  loadSlotToEditor(activeSlot);
+  closeTeamHistoryModal();
+  showToast('✅ Snapshot carregado no Teambuilder.');
+}
+
+function deleteHistorySnapshot(id) {
+  const entry = findHistoryEntry(id);
+  if (!entry) return;
+  if (!confirm('Excluir o snapshot "' + historyDisplayName(entry) + '"?')) return;
+  teamHistory = teamHistory.filter(item => item.id !== id);
+  persistTeamHistory();
+  renderTeamHistoryList();
+}
+
+function exportTeamHistoryJson() {
+  if (!confirm('Exportar o histórico em JSON?')) return;
+  const payload = JSON.stringify(teamHistory, null, 2);
+  const blob = new Blob([payload], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'twf-team-history.json';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast('✅ Histórico exportado em JSON.');
+}
+
+function applyImportedHistory(entries, mode) {
+  const incoming = (entries || []).map(normalizeHistoryEntry).filter(Boolean);
+  if (!incoming.length) {
+    showToast('⚠️ O arquivo JSON não contém snapshots válidos.', 'warn');
+    return;
+  }
+  if (mode === 'replace') {
+    teamHistory = incoming;
+  } else {
+    const seen = new Set(teamHistory.map(entry => entry.id));
+    incoming.forEach(entry => {
+      if (seen.has(entry.id)) entry.id = makeHistoryId();
+      seen.add(entry.id);
+      teamHistory.push(entry);
+    });
+    teamHistory.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
+  }
+  const saved = persistTeamHistory();
+  renderTeamHistoryList();
+  if (saved) {
+    showToast(mode === 'replace' ? '✅ Histórico substituído.' : '✅ Histórico mesclado.');
+  } else {
+    showToast('⚠️ Histórico carregado em memória. O localStorage excedeu a cota (~5 MB).', 'warn');
+  }
+}
+
+async function readHistoryJsonFile(file) {
+  if (!file) return '';
+  if (typeof file.text === 'function') return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('read failed'));
+    reader.readAsText(file);
+  });
+}
+
+async function handleHistoryJsonFile(file) {
+  try {
+    const text = await readHistoryJsonFile(file);
+    if (estimateStorageBytes(text) > LOCALSTORAGE_QUOTA_BYTES) {
+      showToast('⚠️ O arquivo excede ~5 MB. Os dados serão carregados em memória para visualização/exportação.', 'warn');
+    }
+    const parsed = readHistoryPayload(JSON.parse(text));
+    if (!parsed) {
+      showToast('⚠️ JSON de histórico inválido.', 'warn');
+      return;
+    }
+    pendingHistoryImport = parsed;
+    const replace = confirm('Importar histórico: OK = substituir o histórico atual. Cancelar = mesclar com os snapshots já salvos.');
+    applyImportedHistory(pendingHistoryImport, replace ? 'replace' : 'merge');
+    pendingHistoryImport = null;
+  } catch (e) {
+    showToast('⚠️ Não foi possível ler o arquivo JSON.', 'warn');
+  }
+}
+
+function initTeamToolsUi() {
+  const formatSelect = document.getElementById('exportFormatSelect');
+  if (formatSelect) {
+    const saved = localStorage.getItem(EXPORT_FORMAT_KEY);
+    formatSelect.value = saved === 'showdown' ? 'showdown' : 'twf';
+    formatSelect.addEventListener('change', () => {
+      localStorage.setItem(EXPORT_FORMAT_KEY, getExportFormat());
+    });
+  }
+
+  document.getElementById('openImportTxtBtn')?.addEventListener('click', openImportTxtModal);
+  document.getElementById('closeImportTxtBtn')?.addEventListener('click', closeImportTxtModal);
+  document.getElementById('cancelImportTxtBtn')?.addEventListener('click', closeImportTxtModal);
+  document.getElementById('applyImportTxtBtn')?.addEventListener('click', applyImportTxt);
+  document.getElementById('closeSlotImportBtn')?.addEventListener('click', closeSlotImportModal);
+  document.getElementById('cancelSlotImportBtn')?.addEventListener('click', closeSlotImportModal);
+  document.getElementById('applySlotImportBtn')?.addEventListener('click', applySlotImportFromModal);
+  document.getElementById('exportTxtWithBenchBtn')?.addEventListener('click', fillImportTxtWithTeamExport);
+  document.getElementById('copyTxtBtn')?.addEventListener('click', copyImportTxt);
+  document.getElementById('downloadTxtBtn')?.addEventListener('click', downloadTeamTxt);
+  document.getElementById('importTxtFileBtn')?.addEventListener('click', () => {
+    document.getElementById('importTxtFile')?.click();
+  });
+  document.getElementById('importTxtFile')?.addEventListener('change', (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (file) handleImportTxtFile(file);
+  });
+
+  document.getElementById('saveTeamHistoryBtn')?.addEventListener('click', openSaveHistoryModal);
+  document.getElementById('closeSaveHistoryBtn')?.addEventListener('click', closeSaveHistoryModal);
+  document.getElementById('cancelSaveHistoryBtn')?.addEventListener('click', closeSaveHistoryModal);
+  document.getElementById('confirmSaveHistoryBtn')?.addEventListener('click', confirmSaveHistory);
+
+  document.getElementById('openTeamHistoryBtn')?.addEventListener('click', openTeamHistoryModal);
+  document.getElementById('closeTeamHistoryBtn')?.addEventListener('click', closeTeamHistoryModal);
+  document.getElementById('closeTeamHistoryFootBtn')?.addEventListener('click', closeTeamHistoryModal);
+  document.getElementById('exportTeamHistoryBtn')?.addEventListener('click', exportTeamHistoryJson);
+  document.getElementById('importTeamHistoryBtn')?.addEventListener('click', () => {
+    document.getElementById('historyJsonFile')?.click();
+  });
+  document.getElementById('historyJsonFile')?.addEventListener('change', (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (file) handleHistoryJsonFile(file);
+  });
+
+  document.getElementById('teamHistoryList')?.addEventListener('click', (event) => {
+    const loadBtn = event.target.closest('[data-history-load]');
+    if (loadBtn) {
+      loadHistorySnapshot(loadBtn.getAttribute('data-history-load'));
+      return;
+    }
+    const deleteBtn = event.target.closest('[data-history-delete]');
+    if (deleteBtn) deleteHistorySnapshot(deleteBtn.getAttribute('data-history-delete'));
+  });
+
+  document.querySelectorAll('[data-modal-cancel]').forEach(el => {
+    el.addEventListener('click', () => {
+      if (el.dataset.modalCancel === 'import') closeImportTxtModal();
+      if (el.dataset.modalCancel === 'slotImport') closeSlotImportModal();
+      if (el.dataset.modalCancel === 'saveHistory') closeSaveHistoryModal();
+      if (el.dataset.modalCancel === 'history') closeTeamHistoryModal();
+    });
   });
 }
 

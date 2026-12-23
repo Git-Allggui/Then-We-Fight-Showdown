@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Custom Teambuilder — Then We Fight</title>
-  <link rel="stylesheet" href="custom-builder.css?v=13" />
+  <link rel="stylesheet" href="custom-builder.css?v=19" />
 </head>
 <body>
   <nav class="page-nav" id="pageNav" aria-label="Páginas Then We Fight">
@@ -17,6 +17,12 @@
       <a href="./pokedex.html" class="page-nav-link">📘 Pokédex</a>
     </div>
     <div class="page-nav-right">
+      <label class="export-format-wrap" for="exportFormatSelect" title="Formato de cópia do time e dos slots">
+        <select id="exportFormatSelect" class="export-format-select" aria-label="Formato de exportação">
+          <option value="twf">Allggui TWF</option>
+          <option value="showdown">Showdown</option>
+        </select>
+      </label>
       <button type="button" class="btn-success" onclick="copyShowdownTeam()">📋 Copiar Time</button>
       <button type="button" class="btn-danger" onclick="clearTeam()">🗑️ Apagar Time</button>
     </div>
@@ -29,6 +35,11 @@
           <div class="team-dock-inner">
             <div class="team-dock-toolbar">
               <strong class="team-dock-title">Time</strong>
+              <div class="team-dock-tools">
+                <button type="button" class="dock-tool-btn" id="openImportTxtBtn" title="Importar TXT" aria-label="Importar TXT">📥 TXT</button>
+                <button type="button" class="dock-tool-btn" id="saveTeamHistoryBtn" title="Salvar no Histórico" aria-label="Salvar no Histórico">💾</button>
+                <button type="button" class="dock-tool-btn" id="openTeamHistoryBtn" title="Histórico" aria-label="Histórico">📜</button>
+              </div>
             </div>
             <div class="section-bar-header">
               <span>⚔️ Titulares (6)</span>
@@ -334,9 +345,104 @@
     </div>
   </div>
 
+  <div class="twf-modal" id="importTxtModal" hidden>
+    <div class="twf-modal-backdrop" data-modal-cancel="import"></div>
+    <div class="twf-modal-panel" role="dialog" aria-modal="true" aria-labelledby="importTxtTitle">
+      <div class="twf-modal-head">
+        <h2 id="importTxtTitle">Importar TXT</h2>
+        <button type="button" class="twf-modal-close" id="closeImportTxtBtn" aria-label="Fechar">×</button>
+      </div>
+      <div class="twf-modal-body">
+        <p class="adv-hint">Cole um Pokémon ou um time completo, ou importe um arquivo .txt. Aceita Allggui TWF (<code>zTipo1Tipo2HexStats</code>) e o formato oficial do Showdown. Import completo substitui o time inteiro; Import parcial começa no slot selecionado e gira pelos 10 slots.</p>
+        <div class="import-txt-export-row">
+          <button type="button" class="btn-session" id="exportTxtWithBenchBtn">Exportar TXT (com reservas)</button>
+          <button type="button" class="btn-session" id="copyTxtBtn">Copiar TXT</button>
+          <button type="button" class="btn-session" id="downloadTxtBtn">Baixar .txt</button>
+          <button type="button" class="btn-session" id="importTxtFileBtn">Importar arquivo .txt</button>
+        </div>
+        <textarea id="importTxtArea" class="import-txt-area" rows="14" placeholder="Cole o texto do Pokémon ou do time aqui..."></textarea>
+        <div class="import-mode-row">
+          <label for="importModeSelect">Modo de Importação</label>
+          <select id="importModeSelect" class="import-mode-select" aria-label="Modo de Importação">
+            <option value="complete" selected>Import completo</option>
+            <option value="partial">Import parcial</option>
+          </select>
+        </div>
+      </div>
+      <div class="twf-modal-foot">
+        <button type="button" class="btn-session" id="cancelImportTxtBtn">Cancelar</button>
+        <button type="button" class="btn-primary" id="applyImportTxtBtn">Importar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="twf-modal" id="slotImportModal" hidden>
+    <div class="twf-modal-backdrop" data-modal-cancel="slotImport"></div>
+    <div class="twf-modal-panel twf-modal-panel-sm" role="dialog" aria-modal="true" aria-labelledby="slotImportTitle">
+      <div class="twf-modal-head">
+        <h2 id="slotImportTitle">Importar no Slot #1</h2>
+        <button type="button" class="twf-modal-close" id="closeSlotImportBtn" aria-label="Fechar">×</button>
+      </div>
+      <div class="twf-modal-body">
+        <p class="adv-hint">Cole o texto de 1 Pokémon. Aceita Allggui TWF (<code>zTipo1Tipo2HexStats</code>) e o formato oficial do Showdown. Se houver 2 ou mais blocos, só o primeiro será importado.</p>
+        <textarea id="slotImportArea" class="import-txt-area" rows="10" placeholder="Cole o texto do Pokémon aqui..."></textarea>
+      </div>
+      <div class="twf-modal-foot">
+        <button type="button" class="btn-session" id="cancelSlotImportBtn">Cancelar</button>
+        <button type="button" class="btn-primary" id="applySlotImportBtn">Importar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="twf-modal" id="saveHistoryModal" hidden>
+    <div class="twf-modal-backdrop" data-modal-cancel="saveHistory"></div>
+    <div class="twf-modal-panel twf-modal-panel-sm" role="dialog" aria-modal="true" aria-labelledby="saveHistoryTitle">
+      <div class="twf-modal-head">
+        <h2 id="saveHistoryTitle">Salvar no Histórico</h2>
+        <button type="button" class="twf-modal-close" id="closeSaveHistoryBtn" aria-label="Fechar">×</button>
+      </div>
+      <div class="twf-modal-body">
+        <div class="form-group">
+          <label for="historyNameInput">Nome (opcional)</label>
+          <input id="historyNameInput" maxlength="60" placeholder="Ex: Draft da sexta" />
+        </div>
+        <div class="form-group">
+          <label for="historyNoteInput">Nota curta (opcional)</label>
+          <input id="historyNoteInput" maxlength="140" placeholder="Ex: vs stall, reservas prontas" />
+        </div>
+      </div>
+      <div class="twf-modal-foot">
+        <button type="button" class="btn-session" id="cancelSaveHistoryBtn">Cancelar</button>
+        <button type="button" class="btn-primary" id="confirmSaveHistoryBtn">Salvar snapshot</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="twf-modal" id="teamHistoryModal" hidden>
+    <div class="twf-modal-backdrop" data-modal-cancel="history"></div>
+    <div class="twf-modal-panel" role="dialog" aria-modal="true" aria-labelledby="teamHistoryTitle">
+      <div class="twf-modal-head">
+        <h2 id="teamHistoryTitle">Histórico de Times</h2>
+        <button type="button" class="twf-modal-close" id="closeTeamHistoryBtn" aria-label="Fechar">×</button>
+      </div>
+      <div class="twf-modal-body">
+        <p class="adv-hint" id="teamHistoryStorageNote" hidden></p>
+        <div id="teamHistoryList" class="history-list"></div>
+      </div>
+      <div class="twf-modal-foot history-foot">
+        <button type="button" class="btn-session" id="exportTeamHistoryBtn">Exportar Histórico (.JSON)</button>
+        <button type="button" class="btn-session" id="importTeamHistoryBtn">Importar Histórico (.JSON)</button>
+        <button type="button" class="btn-session" id="closeTeamHistoryFootBtn">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="historyJsonFile" accept="application/json,.json" hidden />
+  <input type="file" id="importTxtFile" accept=".txt,text/plain" hidden />
+
   <div class="toast" id="toast">✅ Time copiado! Cole no "Import from text" do Pokémon Showdown.</div>
 
   <script src="descriptions.js"></script>
-  <script src="custom-builder.js?v=12"></script>
+  <script src="custom-builder.js?v=17"></script>
 </body>
 </html>
