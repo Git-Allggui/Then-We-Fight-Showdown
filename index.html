@@ -42,4 +42,117 @@
     .dot.offline { background: #ef4444; }
     .connect-box label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 6px; font-weight: 600; }
     .connect-box input {
-      
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #1e293b; color: #f8fafc; font-size: 0.95rem; outline: none; margin-bottom: 10px;
+    }
+    .connect-box input:focus { border-color: #22c55e; }
+    details.fallback { margin: 10px 0 12px; }
+    details.fallback summary {
+      font-size: 0.8rem; color: #94a3b8; cursor: pointer; user-select: none; margin-bottom: 8px;
+    }
+    .note { font-size: 0.8rem; color: #64748b; margin-top: 16px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div class="hub-card">
+    <h1>⚡ Then We Fight</h1>
+    <p>Simulador customizado com Status Base, Tipos, Habilidades e Golpes livres.</p>
+
+    <a href="custom-builder.html" class="btn btn-builder">
+      🛠️ 1. Montar Time (Custom Teambuilder)
+    </a>
+
+    <a href="battle-notes.html" class="btn btn-notes">
+      📝 Battle Notes
+    </a>
+
+    <div class="connect-box">
+      <div class="status-line">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Verificando se o host está online...</span>
+      </div>
+
+      <button class="btn btn-arena" id="btnConvidado" onclick="entrarArena()">
+        ⚔️ 2. Conectar como Convidado (Amigo)
+      </button>
+
+      <details class="fallback">
+        <summary>Usar IP manual (fallback / Radmin VPN)</summary>
+        <label for="radminIp">IP ou URL do Host:</label>
+        <input type="text" id="radminIp" placeholder="Ex: 26.145.82.10" />
+      </details>
+
+      <a href="http://localhost:8000" target="_blank" class="btn btn-local">
+        🏠 Entrar como Host (Meu PC — localhost:8000)
+      </a>
+    </div>
+
+    <div class="note">
+      * Para abrir a sala, o host só precisa rodar o <b>Ligar-Host.bat</b>.
+    </div>
+  </div>
+
+  <script>
+    const LIVE_HOST_URL =
+      'https://raw.githubusercontent.com/Git-Allggui/Then-We-Fight-Showdown/main/live-host.json';
+
+    const savedIp = localStorage.getItem('twf_radmin_ip');
+    if (savedIp) document.getElementById('radminIp').value = savedIp;
+
+    async function buscarHostAtivo() {
+      const res = await fetch(`${LIVE_HOST_URL}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('Falha ao buscar live-host.json');
+      return await res.json();
+    }
+
+    async function atualizarStatus() {
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      try {
+        const data = await buscarHostAtivo();
+        if (data.online && data.url) {
+          dot.className = 'dot online';
+          text.textContent = 'Host online! Clique para entrar direto.';
+        } else {
+          dot.className = 'dot offline';
+          text.textContent = 'Host offline no momento.';
+        }
+      } catch (e) {
+        dot.className = 'dot offline';
+        text.textContent = 'Não foi possível verificar o status do host.';
+      }
+    }
+
+    async function entrarArena() {
+      const btn = document.getElementById('btnConvidado');
+      const manualVal = document.getElementById('radminIp').value.trim();
+
+      btn.disabled = true;
+      btn.textContent = 'Conectando...';
+
+      try {
+        const data = await buscarHostAtivo();
+        if (data.online && data.url) {
+          window.open(data.url, '_blank');
+          return;
+        }
+      } catch (err) {
+        console.warn('Erro ao ler live-host.json:', err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚔️ 2. Conectar como Convidado (Amigo)';
+      }
+
+      if (manualVal) {
+        localStorage.setItem('twf_radmin_ip', manualVal);
+        const target = manualVal.startsWith('http') ? manualVal : `http://${manualVal}:8000`;
+        window.open(target, '_blank');
+      } else {
+        alert('O host está offline no momento. Peça para ele rodar o Ligar-Host.bat ou preencha um IP manual.');
+      }
+    }
+
+    atualizarStatus();
+  </script>
+</body>
+</html>
