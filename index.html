@@ -133,7 +133,7 @@
       try {
         const data = await buscarHostAtivo();
         if (data.online && data.url) {
-          window.open(data.url, '_blank');
+          window.location.href = data.url;
           return;
         }
       } catch (err) {
@@ -146,7 +146,7 @@
       if (manualVal) {
         localStorage.setItem('twf_radmin_ip', manualVal);
         const target = manualVal.startsWith('http') ? manualVal : `http://${manualVal}:8000`;
-        window.open(target, '_blank');
+        window.location.href = target;
       } else {
         alert('O host está offline no momento. Peça para ele rodar o Ligar-Host.bat ou preencha um IP manual.');
       }
