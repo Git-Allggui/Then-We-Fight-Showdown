@@ -26,17 +26,30 @@
     .btn-builder { background: #38bdf8; color: #0f172a; }
     .btn-notes { background: #818cf8; color: #0f172a; }
     .btn-arena { background: #22c55e; color: #0f172a; margin-top: 10px; margin-bottom: 8px; }
-    .btn-local { background: #334155; color: #f8fafc; font-size: 0.9rem; padding: 11px; }
+    .btn-local { background: #334155; color: #f8fafc; font-size: 0.9rem; padding: 11px; margin-bottom: 0; }
     .connect-box {
       background: #0f172a; border: 1px solid #334155; border-radius: 12px;
       padding: 18px; margin-top: 10px; text-align: left;
     }
-    .connect-box label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-bottom: 8px; font-weight: 600; }
+    .status-line {
+      font-size: 0.85rem; font-weight: 600; margin-bottom: 10px;
+      color: #cbd5e1; display: flex; align-items: center; gap: 8px;
+    }
+    .dot {
+      width: 10px; height: 10px; border-radius: 50%; background: #64748b; display: inline-block;
+    }
+    .dot.online { background: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+    .dot.offline { background: #ef4444; }
+    .connect-box label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 6px; font-weight: 600; }
     .connect-box input {
-      width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569;
-      background: #1e293b; color: #f8fafc; font-size: 1rem; outline: none;
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #1e293b; color: #f8fafc; font-size: 0.95rem; outline: none; margin-bottom: 10px;
     }
     .connect-box input:focus { border-color: #22c55e; }
+    details.fallback { margin: 10px 0 12px; }
+    details.fallback summary {
+      font-size: 0.8rem; color: #94a3b8; cursor: pointer; user-select: none; margin-bottom: 8px;
+    }
     .note { font-size: 0.8rem; color: #64748b; margin-top: 16px; line-height: 1.4; }
   </style>
 </head>
@@ -54,32 +67,33 @@
     </a>
 
     <div class="connect-box">
-      <label for="radminIp">⚔️ 2. Entrar na Arena (Cole o IP do Radmin VPN do Host):</label>
-      <input type="text" id="radminIp" placeholder="Ex: 26.145.82.10" />
-      <button class="btn btn-arena" onclick="entrarArena()">Conectar como Convidado (Amigo)</button>
+      <div class="status-line">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Verificando se o host está online...</span>
+      </div>
+
+      <button class="btn btn-arena" id="btnConvidado" onclick="entrarArena()">
+        ⚔️ 2. Conectar como Convidado (Amigo)
+      </button>
+
+      <details class="fallback">
+        <summary>Usar IP manual (fallback / Radmin VPN)</summary>
+        <label for="radminIp">IP ou URL do Host:</label>
+        <input type="text" id="radminIp" placeholder="Ex: 26.145.82.10" />
+      </details>
+
       <a href="http://localhost:8000" target="_blank" class="btn btn-local">
         🏠 Entrar como Host (Meu PC — localhost:8000)
       </a>
     </div>
 
     <div class="note">
-      * Lembre-se de ligar o <b>Ligar-Servidor.bat</b> e o <b>Radmin VPN</b> antes de conectar.
+      * Para abrir a sala, o host só precisa rodar o <b>Ligar-Host.bat</b>.
     </div>
   </div>
 
   <script>
-    const savedIp = localStorage.getItem('twf_radmin_ip');
-    if (savedIp) document.getElementById('radminIp').value = savedIp;
+    const LIVE_HOST_URL =
+      'https://raw.githubusercontent.com/Git-Allggui/Then-We-Fight-Showdown/main/live-host.json';
 
-    function entrarArena() {
-      const ip = document.getElementById('radminIp').value.trim();
-      if (!ip) {
-        alert('Digite o IP do Radmin VPN do seu amigo primeiro!');
-        return;
-      }
-      localStorage.setItem('twf_radmin_ip', ip);
-      window.open('http://' + ip + ':8000', '_blank');
-    }
-  </script>
-</body>
-</html>
+    const savedIp = localStorage.getItem('tw
