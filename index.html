@@ -96,4 +96,63 @@
     const LIVE_HOST_URL =
       'https://raw.githubusercontent.com/Git-Allggui/Then-We-Fight-Showdown/main/live-host.json';
 
-    const savedIp = localStorage.getItem('tw
+    const savedIp = localStorage.getItem('twf_radmin_ip');
+    if (savedIp) document.getElementById('radminIp').value = savedIp;
+
+    async function buscarHostAtivo() {
+      const res = await fetch(`${LIVE_HOST_URL}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('Falha ao buscar live-host.json');
+      return await res.json();
+    }
+
+    async function atualizarStatus() {
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      try {
+        const data = await buscarHostAtivo();
+        if (data.online && data.url) {
+          dot.className = 'dot online';
+          text.textContent = 'Host online! Clique para entrar direto.';
+        } else {
+          dot.className = 'dot offline';
+          text.textContent = 'Host offline no momento.';
+        }
+      } catch (e) {
+        dot.className = 'dot offline';
+        text.textContent = 'Não foi possível verificar o status do host.';
+      }
+    }
+
+    async function entrarArena() {
+      const btn = document.getElementById('btnConvidado');
+      const manualVal = document.getElementById('radminIp').value.trim();
+
+      btn.disabled = true;
+      btn.textContent = 'Conectando...';
+
+      try {
+        const data = await buscarHostAtivo();
+        if (data.online && data.url) {
+          window.open(data.url, '_blank');
+          return;
+        }
+      } catch (err) {
+        console.warn('Erro ao ler live-host.json:', err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚔️ 2. Conectar como Convidado (Amigo)';
+      }
+
+      if (manualVal) {
+        localStorage.setItem('twf_radmin_ip', manualVal);
+        const target = manualVal.startsWith('http') ? manualVal : `http://${manualVal}:8000`;
+        window.open(target, '_blank');
+      } else {
+        alert('O host está offline no momento. Peça para ele rodar o Ligar-Host.bat ou preencha um IP manual.');
+      }
+    }
+
+    atualizarStatus();
+  </script>
+</body>
+</html>

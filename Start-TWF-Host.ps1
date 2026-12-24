@@ -23,19 +23,53 @@ if (-not $cfExe) { throw "cloudflared.exe nao encontrado." }
 $logPath = Join-Path $env:TEMP "twf-cloudflared.log"
 if (Test-Path $logPath) { Remove-Item $logPath -Force }
 
-function Update-LiveHostJson([bool]$Online, [string]$Url) {
+function Get-LiveHostSha {
+  param(
+    [hashtable]$Headers,
+    [string]$ApiUrl,
+    [string]$BranchName
+  )
+
+  for ($attempt = 1; $attempt -le 3; $attempt++) {
+    try {
+      $existing = Invoke-RestMethod -Uri "${ApiUrl}?ref=$BranchName" -Headers $Headers -Method Get -TimeoutSec 15
+      if ($existing -and $existing.sha) {
+        return $existing.sha
+      }
+    } catch {
+      if ($attempt -lt 3) {
+        Start-Sleep -Milliseconds 600
+      } else {
+        Write-Warning "Falha ao obter o sha atual de live-host.json: $($_.Exception.Message)"
+      }
+    }
+  }
+  return $null
+}
+
+function Update-LiveHostJson {
+  param(
+    [bool]$Online,
+    [string]$Url,
+    [switch]$RequireSha
+  )
+
   $apiUrl = "https://api.github.com/repos/$RepoOwner/$RepoName/contents/live-host.json"
   $headers = @{
-    Authorization = "Bearer $Token"
-    Accept        = "application/vnd.github+json"
-    "User-Agent"  = "TWF-Host-Launcher"
+    Authorization          = "Bearer $Token"
+    Accept                 = "application/vnd.github+json"
+    "X-GitHub-Api-Version" = "2022-11-28"
+    "User-Agent"           = "TWF-Host-Launcher"
   }
 
-  $sha = $null
-  try {
-    $existing = Invoke-RestMethod -Uri "$apiUrl?ref=$Branch" -Headers $headers -Method Get
-    $sha = $existing.sha
-  } catch { }
+  $sha = Get-LiveHostSha -Headers $headers -ApiUrl $apiUrl -BranchName $Branch
+  if (-not $sha -and $RequireSha) {
+    throw "Nao foi possivel obter o sha atual de live-host.json para atualizar com seguranca."
+  }
+  if (-not $sha) {
+    Write-Warning "Pulando atualizacao de live-host.json (online=$Online) porque o sha nao foi encontrado."
+    return
+  }
 
   $payloadObj = @{
     online    = $Online
@@ -49,23 +83,23 @@ function Update-LiveHostJson([bool]$Online, [string]$Url) {
     message = "chore: update live-host.json (online=$Online)"
     content = $base64
     branch  = $Branch
+    sha     = $sha
   }
-  if ($sha) { $body.sha = $sha }
 
-  Invoke-RestMethod -Uri $apiUrl -Headers $headers -Method Put -Body ($body | ConvertTo-Json) | Out-Null
+  Invoke-RestMethod -Uri $apiUrl -Headers $headers -Method Put -Body ($body | ConvertTo-Json) -ContentType "application/json" -TimeoutSec 15 | Out-Null
 }
 
 $serverProc = $null
 $tunnelProc = $null
 
 try {
-  Write-Host "A preparar ambiente e a iniciar o Showdown..."
+  Write-Host "Preparando ambiente e iniciando o Showdown..."
   $serverCmd = 'fnm env --use-on-cd | Out-String | Invoke-Expression; node pokemon-showdown start --no-security'
   $serverProc = Start-Process -FilePath "powershell" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"$serverCmd`"" -WorkingDirectory $repoRoot -PassThru
 
   Start-Sleep -Seconds 3
 
-  Write-Host "A abrir tunel temporario Cloudflare na porta 8000..."
+  Write-Host "Abrindo tunel temporario Cloudflare na porta 8000..."
   $tunnelProc = Start-Process -FilePath $cfExe -ArgumentList "tunnel --url http://127.0.0.1:8000 --no-autoupdate" -RedirectStandardError $logPath -PassThru
 
   $tunnelUrl = $null
@@ -81,19 +115,23 @@ try {
   }
 
   if (-not $tunnelUrl) {
-    throw "Nao foi possivel capturar a URL trycloudflare.com. Verifica $logPath."
+    throw "Nao foi possivel capturar a URL trycloudflare.com. Verifique $logPath."
   }
 
   Write-Host "Tunel ativo: $tunnelUrl"
-  Update-LiveHostJson -Online $true -Url $tunnelUrl
-  Write-Host "live-host.json atualizado. Mantem esta janela aberta enquanto jogam (Ctrl+C para encerrar)."
+  Update-LiveHostJson -Online $true -Url $tunnelUrl -RequireSha
+  Write-Host "live-host.json atualizado. Mantenha esta janela aberta enquanto jogam (Ctrl+C para encerrar)."
 
   while (-not $serverProc.HasExited -and -not $tunnelProc.HasExited) {
     Start-Sleep -Seconds 5
   }
 } finally {
-  Write-Host "A encerrar sessao e a limpar live-host.json..."
-  try { Update-LiveHostJson -Online $false -Url "" } catch { }
-  if ($tunnelProc -and -not $tunnelProc.HasExited) { Stop-Process -Id $tunnelProc.Id -Force }
-  if ($serverProc -and -not $serverProc.HasExited) { Stop-Process -Id $serverProc.Id -Force }
+  Write-Host "Encerrando sessao e limpando live-host.json..."
+  try {
+    Update-LiveHostJson -Online $false -Url ""
+  } catch {
+    Write-Warning "Nao foi possivel limpar live-host.json ao sair: $($_.Exception.Message)"
+  }
+  if ($tunnelProc -and -not $tunnelProc.HasExited) { Stop-Process -Id $tunnelProc.Id -Force -ErrorAction SilentlyContinue }
+  if ($serverProc -and -not $serverProc.HasExited) { Stop-Process -Id $serverProc.Id -Force -ErrorAction SilentlyContinue }
 }
